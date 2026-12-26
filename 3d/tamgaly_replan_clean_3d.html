@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ЖК Tamğaly · Перепланировка с чистым холлом · 63.17 м²</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #141518;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      color: #f3f1ec;
+      touch-action: none;
+    }
+    #app { position: fixed; inset: 0; width: 100%; height: 100dvh; overflow: hidden; }
+    canvas#gl, canvas#hud { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    canvas#hud { pointer-events: none; }
+
+    .top-bar {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+      pointer-events: none; z-index: 20;
+    }
+    .glass {
+      background: rgba(20, 21, 24, 0.76);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    }
+    .brand-pill {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 13px; border-radius: 16px; cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .brand-pill:active { transform: scale(0.97); }
+    .brand-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #8fd1a6; box-shadow: 0 0 10px rgba(143, 209, 166, 0.78);
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.2; color: #f6f3ee; }
+    .brand-sub { font-size: 11px; color: rgba(243, 241, 236, 0.68); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+    .controls-cluster {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .icon-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 8px 11px; border-radius: 14px;
+      font-size: 12px; font-weight: 500; color: rgba(246, 243, 238, 0.90);
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(20, 21, 24, 0.78);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: rgba(34, 36, 41, 0.88); }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.active {
+      background: #e5c69e; border-color: #f0d7b5; color: #191817; font-weight: 600;
+      box-shadow: 0 3px 12px rgba(20, 18, 15, 0.28);
+    }
+    .icon-btn svg { width: 14px; height: 14px; stroke-width: 2; flex-shrink: 0; }
+
+    .room-card {
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px);
+      max-width: min(360px, calc(100vw - 24px));
+      padding: 12px 14px; border-radius: 16px;
+      pointer-events: auto; z-index: 20;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .room-card.hidden-card { opacity: 0; transform: translateY(10px); pointer-events: none; }
+    .room-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .room-card-name { font-size: 14px; font-weight: 600; color: #f6f3ee; }
+    .room-card-area { font-size: 13px; font-weight: 600; color: #e2be92; font-variant-numeric: tabular-nums; }
+    .room-card-dims { font-size: 12px; color: rgba(243, 241, 236, 0.72); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .room-card-furn {
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.09);
+      font-size: 11.5px; line-height: 1.45; color: rgba(243, 241, 236, 0.84);
+    }
+
+    .bottom-dock {
+      position: absolute; left: 0; right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      padding: 0 max(12px, env(safe-area-inset-left));
+      display: flex; justify-content: center;
+      pointer-events: none; z-index: 20;
+    }
+    .cam-strip {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 4px;
+      padding: 5px; border-radius: 20px;
+      max-width: 100%; overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .cam-strip::-webkit-scrollbar { display: none; }
+    .cam-btn {
+      flex-shrink: 0; padding: 8px 12px; border-radius: 14px;
+      font-size: 12px; font-weight: 500;
+      color: rgba(243, 241, 236, 0.78);
+      background: transparent; border: none; cursor: pointer;
+      transition: all 0.18s ease; white-space: nowrap;
+    }
+    .cam-btn:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .cam-btn.active {
+      background: #e5c69e; color: #191817; font-weight: 600;
+      box-shadow: 0 2px 10px rgba(229, 198, 158, 0.3);
+    }
+
+    .specs-modal {
+      position: absolute;
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+      left: max(12px, env(safe-area-inset-left));
+      width: min(365px, calc(100vw - 24px));
+      max-height: calc(100dvh - 160px);
+      overflow-y: auto; border-radius: 18px; padding: 14px 16px;
+      z-index: 30; transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .specs-modal.closed { opacity: 0; transform: translateY(-8px) scale(0.98); pointer-events: none; }
+    .specs-title { font-size: 13px; font-weight: 600; color: #e5c69e; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .specs-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .specs-table td { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .specs-table tr:last-child td { border-bottom: none; font-weight: 600; color: #f6f3ee; padding-top: 8px; }
+    .specs-table td:nth-child(2) { color: rgba(243,241,236,0.62); text-align: right; padding-right: 10px; }
+    .specs-table td:nth-child(3) { color: #e5c69e; text-align: right; font-weight: 500; }
+    .specs-note { margin-top: 10px; font-size: 11px; line-height: 1.45; color: rgba(243,241,236,0.65); }
+
+    .hint-toast {
+      position: absolute;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px);
+      right: max(12px, env(safe-area-inset-right));
+      padding: 7px 12px; border-radius: 12px;
+      font-size: 11.5px; color: rgba(243,241,236,0.75);
+      pointer-events: none; z-index: 15; transition: opacity 0.6s ease;
+    }
+    .hint-toast.fade { opacity: 0; }
+
+    .brand-short { display: none; }
+    @media (max-width: 520px) {
+      .brand-full { display: none; }
+      .brand-short { display: inline; }
+      .brand-pill { padding: 7px 9px; gap: 6px; border-radius: 13px; }
+      .brand-title { font-size: 11.5px; white-space: nowrap; }
+      .brand-sub { display: none; }
+      .controls-cluster { flex-wrap: nowrap; gap: 4px; }
+      .icon-btn span.lbl-hide-xs { display: none; }
+      .icon-btn { padding: 7px 8px; font-size: 11px; border-radius: 12px; }
+      .hint-toast { display: none; }
+      .room-card { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl"></canvas>
+    <canvas id="hud"></canvas>
+
+    <div class="top-bar">
+      <div id="brandBtn" class="brand-pill glass" title="Экспликация перепланировки">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title"><span class="brand-full">Tamğaly · Перепланировка · Чистый холл</span><span class="brand-short">Проект · 63.17 м²</span></div>
+          <div class="brand-sub">Изолированная грязная зона · Кухня-гостиная 25 м² · Постирочная · СПА-ванная</div>
+        </div>
+      </div>
+
+      <div class="controls-cluster">
+        <button id="btnWalls" class="icon-btn" title="Высота стен">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 20h18M5 20V8l7-4 7 4v12M9 20v-6h6v6"/></svg>
+          <span id="wallsLabel">Срез 2.4м</span>
+        </button>
+        <button id="btnLight" class="icon-btn" title="Освещение">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span id="lightLabel">День</span>
+        </button>
+        <button id="btnDims" class="icon-btn active" title="Размеры и площади">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 6H3M21 6l-3-3M21 6l-3 3M3 6l3-3M3 6l3 3M3 18h18M8 15v6M16 15v6"/></svg>
+          <span class="lbl-hide-xs">Размеры</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="specsModal" class="specs-modal glass closed">
+      <div class="specs-title">
+        <span>Радикальная перепланировка · 63.17 м²</span>
+        <span style="font-size:11px;color:#8fd1a6;font-weight:500;">0% транзита через грязь</span>
+      </div>
+      <table class="specs-table">
+        <tr><td>Кухня-гостиная (расширена!)</td><td>3.55 × 7.04 м</td><td>25.0 м²</td></tr>
+        <tr><td>Мастер-спальня</td><td>3.01 × 4.24 м</td><td>12.8 м²</td></tr>
+        <tr><td>Кабинет-лаунж / Детская</td><td>2.85 × 2.94 м</td><td>8.4 м²</td></tr>
+        <tr><td>Ванная-СПА (вход из чистого холла)</td><td>1.83 × 2.72 м</td><td>5.0 м²</td></tr>
+        <tr><td>Чистый центральный холл</td><td>3.98 × 1.08 м</td><td>4.3 м²</td></tr>
+        <tr><td>Грязная зона (тупик у входа)</td><td>2.00 × 1.48 м</td><td>3.0 м²</td></tr>
+        <tr><td>Постирочная-гардеробная</td><td>1.91 × 1.48 м</td><td>2.8 м²</td></tr>
+        <tr><td>Лоджия с видом на парк (×0.5)</td><td>2.85 × 1.14 м</td><td>3.25 (1.6) м²</td></tr>
+        <tr><td>Внутренний контур</td><td>9.65 × 7.04 м</td><td>63.17 м²</td></tr>
+      </table>
+      <div class="specs-note">
+        Внутренние перегородки перенесены на простенки между окнами: зал расширен до 3.55 м, входная грязная зона выделена в тупик, а дверь ванной перенесена в чистый холл. Стиральная и сушильная машины вынесены в отдельную постирочную-гардеробную у доп. стояка!
+      </div>
+    </div>
+
+    <div id="roomCard" class="room-card glass hidden-card">
+      <div class="room-card-head">
+        <div id="rcName" class="room-card-name">Кухня-гостиная</div>
+        <div id="rcArea" class="room-card-area">25.0 м²</div>
+      </div>
+      <div id="rcDims" class="room-card-dims">3.55 × 7.04 м · Потолок 3.00 м</div>
+      <div id="rcFurn" class="room-card-furn"></div>
+    </div>
+
+    <div id="hintToast" class="hint-toast glass">
+      1 палец — вращать · 2 пальца — масштаб и сдвиг
+    </div>
+
+    <div class="bottom-dock">
+      <div class="cam-strip glass" id="camStrip">
+        <button class="cam-btn active" data-cam="overview">3D Обзор</button>
+        <button class="cam-btn" data-cam="top">План сверху</button>
+        <button class="cam-btn" data-cam="living">Кухня-гостиная</button>
+        <button class="cam-btn" data-cam="bedroom">Мастер-спальня</button>
+        <button class="cam-btn" data-cam="cabinet">Кабинет-лаунж</button>
+        <button class="cam-btn" data-cam="bathroom">Ванная-СПА</button>
+        <button class="cam-btn" data-cam="laundry">Постирочная</button>
+        <button class="cam-btn" data-cam="entry">Грязная зона</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. EXACT NEW PARTITION GEOMETRY (Demolished old walls, rebuilt for Zero-Dirty-Transit!)
+  // =========================================================================
+  // Exterior shell (FIXED): X in [0, 9.65], Z in [0, 7.04], H = 3.00 m
+  // Windows (FIXED): W1 [0.65, 2.45], W2 [3.85, 5.65], W3 [6.95, 9.10]
+  // Entrance Door (FIXED): X [6.48, 7.46], Z = 7.04
+  const T_INT = 0.12;
+  const T_TOP = 0.50, T_EXT = 0.40;
+  const X_MAX = 9.65, D_TOTAL = 7.04;
+  const H_FULL = 3.00, H_CUT = 2.38;
+
+  // NEW shifted partition X-coordinates (landing cleanly on solid brick window piers!)
+  const X_W0 = 3.55;                // Widened Kitchen-Living: X in [0.00, 3.55] (width 3.55 m!)
+  const X_B1_0 = X_W0 + T_INT;      // 3.67
+  const X_B1_1 = 6.68;              // Master Bedroom: X in [3.67, 6.68] (width 3.01 m!)
+  const X_B2_0 = X_B1_1 + T_INT;    // 6.80 -> Cabinet/Lounge & Loggia: X in [6.80, 9.65] (width 2.85 m!)
+
+  // NEW Z-coordinates separating Clean Central Corridor (Z:[4.36, 5.44]) from Dead-End Dirty Entry & Laundry (Z:[5.56, 7.04])!
+  const L_LOG = 1.14;
+  const Z_CAB_0 = L_LOG + T_INT;    // 1.26
+  const Z_TOP_R = 4.24;             // South wall of Master Bedroom & Cabinet-Lounge!
+  const Z_HALL_0 = Z_TOP_R + T_INT; // 4.36 -> Clean Central Hall Z in [4.36, 5.44] (1.08 m clear wide!)
+  const Z_HALL_1 = 5.44;
+  const Z_LOW_0 = Z_HALL_1 + T_INT; // 5.56 -> Dead-End Dirty Entry & Walk-in Laundry Z in [5.56, 7.04] (1.48 m deep!)
+
+  // Lower strip partitions (Z:[5.56, 7.04]) & Expanded Spa Bathroom (Z:[4.36, 7.04], X:[7.82, 9.65])
+  const X_LND_1 = 5.58;             // Laundry & Wardrobe Room: X in [3.67, 5.58] (1.91 m wide!)
+  const X_ENT_0 = X_LND_1 + T_INT;  // 5.70 -> Isolated Dead-End Dirty Entry: X in [5.70, 7.70] (2.00 m wide!)
+  const X_BTH_W = 7.70;
+  const X_BTH_0 = X_BTH_W + T_INT;  // 7.82 -> Expanded Spa Bathroom: X in [7.82, 9.65] (1.83 × 2.68 m = 4.90 m²!)
+
+  const CX = X_MAX * 0.5, CZ = D_TOTAL * 0.5;
+
+  const ROOMS = {
+    living: {
+      name: 'Кухня-гостиная (расширена)', area: '25.0 м²', dims: '3.55 × 7.04 м · Потолок 3.00 м',
+      furn: 'Стена сдвинута на 46 см · Г-образная кухня 3.53 + 1.35 м (мойка прямо у доп. стояка) · Стол 1.45 × 0.85 м (4 чел.) · Диван 3.00 × 1.80 м · ТВ 65″ · Вход через чистый портал',
+      center: [1.75, 0.85, 3.60]
+    },
+    bedroom: {
+      name: 'Мастер-спальня', area: '12.8 м²', dims: '3.01 × 4.24 м · Потолок 3.00 м',
+      furn: 'Кровать 1.92 × 2.08 м + 2 тумбы · Трюмо 1.00 × 0.44 м с LED-зеркалом у окна · ТВ 55″ · Стеклянный шкаф-купе 1.90 м с подсветкой · Выход в чистый холл',
+      center: [5.18, 0.85, 2.15]
+    },
+    cabinet: {
+      name: 'Кабинет-лаунж / Детская', area: '8.4 + 3.25 м²', dims: '2.85 × 2.94 м + приватная лоджия на парк',
+      furn: 'Большой рабочий стол 1.60 × 0.60 м у окна · Раскладной диван-кровать 2.04 м (гостевая/лаунж сейчас, легко меняется на детскую) · Шкаф 1.49 м · 2 кресла на лоджии',
+      center: [8.20, 0.85, 2.75]
+    },
+    bathroom: {
+      name: 'Ванная-СПА (чистый вход!)', area: '5.0 м²', dims: '1.83 × 2.72 м · Вход из чистого холла',
+      furn: 'Вход перенесён выше грязной зоны! Ванна 1.79 × 0.76 м без перегородки · Тумба 0.95 м + LED-зеркало · Инсталляция с нишей · Тишина (стирка вынесена в постирочную)',
+      center: [8.73, 0.85, 5.70]
+    },
+    laundry: {
+      name: 'Постирочная-гардеробная', area: '2.83 м²', dims: '1.91 × 1.48 м · Рядом с доп. стояком',
+      furn: 'Колонна: стиральная + сушильная 65 × 64 см у стояка · Полноценная гардеробная система для верхней одежды, пылесоса, гладильной доски и чемоданов · Вход из чистого холла',
+      center: [4.62, 0.85, 6.30]
+    },
+    entry: {
+      name: 'Изолированная грязная зона', area: '2.96 м²', dims: '2.00 × 1.48 м · 100% тупик у входа',
+      furn: 'Ни один маршрут по квартире не пересекает коврик! Пуфик + рейки с крючками слева от двери · Обувница · Ростовое зеркало на глухой стене ванной · Чёткая граница плитки и паркета',
+      center: [6.70, 0.80, 6.30]
+    }
+  };
+
+  // =========================================================================
+  // 2. MATH UTILITIES
+  // =========================================================================
+  const M4 = {
+    create: () => new Float32Array(16),
+    multiply: (o, a, b) => {
+      const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+            a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      for (let i=0;i<4;i++) {
+        const b0=b[i*4],b1=b[i*4+1],b2=b[i*4+2],b3=b[i*4+3];
+        o[i*4]   = b0*a00+b1*a10+b2*a20+b3*a30;
+        o[i*4+1] = b0*a01+b1*a11+b2*a21+b3*a31;
+        o[i*4+2] = b0*a02+b1*a12+b2*a22+b3*a32;
+        o[i*4+3] = b0*a03+b1*a13+b2*a23+b3*a33;
+      }
+      return o;
+    },
+    perspective: (o, fovy, aspect, near, far) => {
+      const f = 1.0 / Math.tan(fovy * 0.5), nf = 1 / (near - far);
+      o.fill(0); o[0] = f / aspect; o[5] = f; o[10] = (far + near) * nf; o[11] = -1; o[14] = 2 * far * near * nf;
+      return o;
+    },
+    ortho: (o, l, r, b, t, n, f) => {
+      const lr = 1/(l-r), bt = 1/(b-t), nf = 1/(n-f);
+      o.fill(0); o[0]=-2*lr; o[5]=-2*bt; o[10]=2*nf; o[15]=1; o[12]=(l+r)*lr; o[13]=(t+b)*bt; o[14]=(f+n)*nf;
+      return o;
+    },
+    lookAt: (o, eye, center, up) => {
+      let zx=eye[0]-center[0], zy=eye[1]-center[1], zz=eye[2]-center[2];
+      let len = Math.hypot(zx, zy, zz) || 1; zx/=len; zy/=len; zz/=len;
+      let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+      len = Math.hypot(xx, xy, xz);
+      if (len < 1e-6) { xx=1; xy=0; xz=0; } else { xx/=len; xy/=len; xz/=len; }
+      const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+      o[0]=xx; o[1]=yx; o[2]=zx; o[3]=0;
+      o[4]=xy; o[5]=yy; o[6]=zy; o[7]=0;
+      o[8]=xz; o[9]=yz; o[10]=zz; o[11]=0;
+      o[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+      o[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+      o[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+      o[15]=1;
+      return o;
+    },
+    project: (m, x, y, z, w, h) => {
+      const cx = m[0]*x + m[4]*y + m[8]*z + m[12];
+      const cy = m[1]*x + m[5]*y + m[9]*z + m[13];
+      const cz = m[2]*x + m[6]*y + m[10]*z + m[14];
+      const cw = m[3]*x + m[7]*y + m[11]*z + m[15];
+      if (cw <= 0.01) return null;
+      return { x: (cx/cw * 0.5 + 0.5) * w, y: (0.5 - cy/cw * 0.5) * h, z: cz/cw, w: cw };
+    }
+  };
+
+  // =========================================================================
+  // 3. WEBGL2 PBR ENGINE (Micro-Bump + 2048px PCF Shadows + 8 Interior Lights)
+  // =========================================================================
+  const canvas = document.getElementById('gl');
+  const hudCanvas = document.getElementById('hud');
+  const hudCtx = hudCanvas.getContext('2d');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) { document.body.innerHTML = '<div style="padding:32px;color:#fff;">WebGL2 не поддерживается.</div>'; return; }
+  const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
+  const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    return sh;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const shadowProg = createProgram(
+    `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uLightVP;
+    void main() { gl_Position = uLightVP * vec4(aPos, 1.0); }`,
+    `#version 300 es
+    precision highp float;
+    void main() {}`
+  );
+
+  const pbrProg = createProgram(
+    `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec2 aUV;
+    layout(location=3) in float aAO;
+    uniform mat4 uVP;
+    uniform mat4 uLightVP;
+    out vec3 vPos; out vec3 vNorm; out vec2 vUV; out float vAO; out vec4 vLightPos;
+    void main() {
+      vPos = aPos; vNorm = aNorm; vUV = aUV; vAO = aAO;
+      vLightPos = uLightVP * vec4(aPos + aNorm * 0.018, 1.0);
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vPos; in vec3 vNorm; in vec2 vUV; in float vAO; in vec4 vLightPos;
+
+    uniform sampler2D uTex;
+    uniform sampler2D uShadowMap;
+    uniform vec3 uCamPos, uSunDir, uSunColor, uSkyColor, uGroundColor, uTint, uEmissive;
+    uniform float uRoughness, uMetallic, uAlpha, uIsFloor, uIsWall, uExposure;
+    uniform vec3 uPtPos[8], uPtCol[8];
+    uniform float uPtRadius[8];
+
+    out vec4 fragColor;
+    const float PI = 3.14159265;
+
+    float calcShadow(vec4 lp, float NdotL) {
+      vec3 proj = lp.xyz / lp.w; proj = proj * 0.5 + 0.5;
+      if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 0.999) return 1.0;
+      float bias = max(0.0012 * (1.0 - NdotL), 0.00045);
+      vec2 texel = vec2(1.0 / 2048.0);
+      float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
+      float ca = cos(ang), sa = sin(ang); mat2 rot = mat2(ca, -sa, sa, ca);
+      vec2 offsets[9] = vec2[9](
+        vec2(0.0,0.0), vec2(-0.85,-0.35), vec2(0.85,0.35), vec2(-0.35,0.85), vec2(0.35,-0.85),
+        vec2(-1.45,0.65), vec2(1.45,-0.65), vec2(0.65,1.45), vec2(-0.65,-1.45)
+      );
+      float vis = 0.0;
+      for (int i = 0; i < 9; i++) {
+        float d = texture(uShadowMap, proj.xy + (rot * offsets[i]) * texel * 1.35).r;
+        vis += (proj.z - bias <= d) ? 1.0 : 0.0;
+      }
+      return vis / 9.0;
+    }
+
+    vec3 evalBRDF(vec3 N, vec3 V, vec3 L, vec3 albedo, float rough, float metal) {
+      float NdotL = max(dot(N, L), 0.0);
+      if (NdotL <= 0.0) return vec3(0.0);
+      vec3 H = normalize(V + L);
+      float NdotV = max(dot(N, V), 0.001), NdotH = max(dot(N, H), 0.0), HdotV = max(dot(H, V), 0.0);
+      float a = max(rough * rough, 0.04); float a2 = a * a;
+      float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+      float D = a2 / (PI * denom * denom + 1e-5);
+      float k = (rough + 1.0); k = (k * k) / 8.0;
+      float G = (NdotV / (NdotV * (1.0 - k) + k)) * (NdotL / (NdotL * (1.0 - k) + k));
+      vec3 F0 = mix(vec3(0.04), albedo, metal);
+      vec3 F = F0 + (1.0 - F0) * pow(clamp(1.0 - HdotV, 0.0, 1.0), 5.0);
+      return ((1.0 - F) * (1.0 - metal) * albedo / PI + (D * G * F) / (4.0 * NdotV * NdotL + 1e-4)) * NdotL;
+    }
+
+    vec3 acesToneMap(vec3 x) {
+      const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 N = normalize(vNorm), V = normalize(uCamPos - vPos);
+      vec4 texCol = texture(uTex, vUV);
+      if (uAlpha < 0.0) {
+        vec2 p = vUV * 2.0 - 1.0;
+        fragColor = vec4(0.06, 0.05, 0.04, smoothstep(0.0, 0.45, clamp(1.0 - max(abs(p.x), abs(p.y)), 0.0, 1.0)) * (-uAlpha));
+        return;
+      }
+      vec3 albedo = pow(texCol.rgb, vec3(2.2)) * uTint;
+      float texLum = dot(texCol.rgb, vec3(0.299, 0.587, 0.114));
+      if (uAlpha > 0.95 && uMetallic < 0.7) {
+        vec3 dPdx = dFdx(vPos), dPdy = dFdy(vPos);
+        vec3 surfGrad = cross(dPdy, N) * dFdx(texLum) + cross(N, dPdx) * dFdy(texLum);
+        float gradLen = length(dPdx) * length(dPdy);
+        if (gradLen > 1e-8) N = normalize(N - surfGrad * (((uIsFloor > 0.5) ? 0.14 : 0.08) / (sqrt(gradLen) + 0.02)));
+      }
+      float rough = clamp(uRoughness + (0.5 - texLum) * 0.16, 0.06, 0.96);
+      float ao = vAO;
+      if (uIsWall > 0.5 && abs(N.y) < 0.5) ao *= mix(0.70, 1.0, smoothstep(0.0, 0.38, vPos.y));
+      if (uIsFloor > 0.5) {
+        float wallProx = min(min(smoothstep(0.0, 0.30, vPos.x), smoothstep(0.0, 0.30, 9.65 - vPos.x)),
+                             min(smoothstep(0.0, 0.30, vPos.z), smoothstep(0.0, 0.30, 7.04 - vPos.z)));
+        wallProx = min(wallProx, min(smoothstep(0.0, 0.24, abs(vPos.x - 3.61) - 0.06),
+                                     smoothstep(0.0, 0.24, abs(vPos.x - 6.74) - 0.06)));
+        ao *= mix(0.76, 1.0, wallProx);
+      }
+      vec3 L = normalize(uSunDir);
+      float NdotL = max(dot(N, L), 0.0);
+      vec3 color = evalBRDF(N, V, L, albedo, rough, uMetallic) * uSunColor * calcShadow(vLightPos, NdotL);
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 ambDiff = mix(uGroundColor, uSkyColor, hemi) + uSkyColor * (smoothstep(-0.3, 1.0, -N.z) * 0.16 * smoothstep(7.2, 0.0, vPos.z));
+      vec3 R = reflect(-V, N);
+      vec3 envSpec = mix(uGroundColor * 0.85, uSkyColor * 1.15, R.y * 0.5 + 0.5);
+      vec3 F0 = mix(vec3(0.04), albedo, uMetallic);
+      float NdotV = max(dot(N, V), 0.0);
+      vec3 F_ibl = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 5.0);
+      color += ((1.0 - uMetallic) * albedo * ambDiff * 0.92 + envSpec * F_ibl * (1.0 - rough * 0.62)) * ao;
+      for (int i = 0; i < 8; i++) {
+        vec3 lp = uPtPos[i] - vPos; float dist = length(lp), rad = uPtRadius[i];
+        if (dist < rad) {
+          float att = pow(clamp(1.0 - dist / rad, 0.0, 1.0), 2.0) / (1.0 + 0.35 * dist * dist);
+          color += evalBRDF(N, V, lp / max(dist, 0.001), albedo, rough, uMetallic) * uPtCol[i] * att * mix(0.65, 1.0, ao);
+        }
+      }
+      color += uEmissive;
+      float outAlpha = uAlpha;
+      if (uAlpha < 0.98) {
+        float fres = pow(1.0 - NdotV, 3.0);
+        outAlpha = clamp(uAlpha + fres * 0.38, 0.08, 0.92);
+        color += envSpec * fres * 0.65;
+      }
+      fragColor = vec4(pow(acesToneMap(color * uExposure), vec3(1.0 / 2.2)), outAlpha);
+    }`
+  );
+
+  const U_SH = { lightVP: gl.getUniformLocation(shadowProg, 'uLightVP') };
+  const U = {};
+  ['uVP','uLightVP','uTex','uShadowMap','uCamPos','uSunDir','uSunColor','uSkyColor','uGroundColor',
+   'uTint','uRoughness','uMetallic','uAlpha','uEmissive','uIsFloor','uIsWall','uExposure',
+   'uPtPos','uPtCol','uPtRadius'].forEach(n => U[n] = gl.getUniformLocation(pbrProg, n));
+
+  const SHADOW_SIZE = 2048;
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // =========================================================================
+  // 4. PROCEDURAL TEXTURES & MATERIALS (Including Distinct Darker Slate Tile for Dirty Entry!)
+  // =========================================================================
+  function makeTexture(size, drawFn) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    drawFn(c.getContext('2d'), size);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+    return tex;
+  }
+  let seed = 42197;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const TEX = {
+    oakFloor: makeTexture(512, (ctx, s) => {
+      ctx.fillStyle = '#b9936a'; ctx.fillRect(0, 0, s, s);
+      const cols = 6, rows = 3, pw = s/cols, ph = s/rows;
+      for (let c = 0; c < cols; c++) {
+        const yOff = ((c * 137) % s);
+        for (let r = -1; r <= rows; r++) {
+          const x = c*pw, y = r*ph + yOff - ph, tone = (rand()-0.5)*24;
+          ctx.fillStyle = `rgb(${Math.min(255,Math.max(0,182+tone))|0},${Math.min(255,Math.max(0,144+tone*0.82))|0},${Math.min(255,Math.max(0,102+tone*0.62))|0})`;
+          ctx.fillRect(x, y, pw, ph);
+          for (let g = 0; g < 26; g++) {
+            const gx = x + rand()*pw;
+            ctx.strokeStyle = rand()>0.5?'rgba(92,58,28,0.14)':'rgba(225,192,148,0.10)';
+            ctx.lineWidth = 0.7 + rand()*1.4;
+            ctx.beginPath(); ctx.moveTo(gx, y);
+            ctx.bezierCurveTo(gx+(rand()-0.5)*4, y+ph*0.33, gx+(rand()-0.5)*4, y+ph*0.66, gx+(rand()-0.5)*2, y+ph);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(66,44,24,0.34)'; ctx.lineWidth = 1.2; ctx.strokeRect(x+0.5, y+0.5, pw-1, ph-1);
+        }
+      }
+    }),
+    travertineTile: makeTexture(512, (ctx, s) => {
+      ctx.fillStyle = '#d8cec0'; ctx.fillRect(0, 0, s, s);
+      const n = 2, ts = s/n;
+      for (let iy = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++) {
+        const x = ix*ts, y = iy*ts, d = (rand()-0.5)*10;
+        ctx.fillStyle = `rgb(${(217+d)|0},${(207+d)|0},${(193+d)|0})`; ctx.fillRect(x, y, ts, ts);
+        for (let v = 0; v < 45; v++) {
+          const vy = y + rand()*ts;
+          ctx.strokeStyle = rand()>0.45?'rgba(165,150,132,0.13)':'rgba(244,238,228,0.16)';
+          ctx.lineWidth = 1 + rand()*5; ctx.beginPath(); ctx.moveTo(x, vy);
+          ctx.bezierCurveTo(x+ts*0.33, vy+(rand()-0.5)*14, x+ts*0.66, vy+(rand()-0.5)*14, x+ts, vy+(rand()-0.5)*8); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(130,119,105,0.42)'; ctx.lineWidth = 2; ctx.strokeRect(x+1, y+1, ts-2, ts-2);
+      }
+    }),
+    plaster: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#ede8e0'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1800; i++) { const v = 225+(rand()-0.5)*20; ctx.fillStyle = `rgba(${v|0},${(v-4)|0},${(v-10)|0},0.18)`; ctx.fillRect(rand()*s,rand()*s,2+rand()*6,2+rand()*6); }
+    }),
+    wallCap: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#2d2f33'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1400; i++) { const v = 42+(rand()-0.5)*18; ctx.fillStyle = `rgba(${v|0},${(v+1)|0},${(v+3)|0},0.35)`; ctx.fillRect(rand()*s,rand()*s,2+rand()*4,2+rand()*4); }
+    }),
+    brickExt: makeTexture(512, (ctx, s) => {
+      ctx.fillStyle = '#6f665e'; ctx.fillRect(0, 0, s, s);
+      const rows = 12, cols = 5, bh = s/rows, bw = s/cols;
+      for (let r = 0; r < rows; r++) {
+        const xShift = (r%2)*(bw*0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c*bw+xShift, y = r*bh, v = (rand()-0.5)*32;
+          ctx.fillStyle = `rgb(${Math.min(200,Math.max(70,128+v))|0},${Math.min(160,Math.max(45,76+v*0.65))|0},${Math.min(130,Math.max(35,58+v*0.55))|0})`;
+          ctx.fillRect(x+2, y+2, bw-4, bh-4); ctx.fillStyle = 'rgba(30,18,12,0.12)'; ctx.fillRect(x+2, y+bh-6, bw-4, 4);
+        }
+      }
+    }),
+    fabric: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#ddd6cc'; ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 3) { ctx.fillStyle = (y%6===0)?'rgba(135,124,110,0.10)':'rgba(255,252,246,0.10)'; ctx.fillRect(0,y,s,1.5); }
+      for (let x = 0; x < s; x += 3) { ctx.fillStyle = (x%6===0)?'rgba(135,124,110,0.09)':'rgba(255,252,246,0.08)'; ctx.fillRect(x,0,1.5,s); }
+      for (let i = 0; i < 1200; i++) { ctx.fillStyle = rand()>0.5?'rgba(110,100,88,0.09)':'rgba(255,250,242,0.12)'; ctx.fillRect(rand()*s,rand()*s,2,2); }
+    }),
+    rug: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#d3cabd'; ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 4) for (let x = 0; x < s; x += 8) {
+        const d = (rand()-0.5)*18; ctx.fillStyle = `rgb(${(206+d)|0},${(197+d)|0},${(184+d)|0})`; ctx.fillRect(x+(y%8===0?0:4), y, 6, 3);
+      }
+    }),
+    oakWood: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#b48b5e'; ctx.fillRect(0, 0, s, s);
+      for (let x = 0; x < s; x += 2) { const d = Math.sin(x*0.17)*8+(rand()-0.5)*12; ctx.fillStyle = `rgb(${(178+d)|0},${(138+d*0.8)|0},${(96+d*0.6)|0})`; ctx.fillRect(x,0,2,s); }
+      for (let i = 0; i < 90; i++) { ctx.strokeStyle = 'rgba(85,54,26,0.13)'; ctx.lineWidth = 1; const x = rand()*s; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+(rand()-0.5)*5,s); ctx.stroke(); }
+    }),
+    marble: makeTexture(512, (ctx, s) => {
+      ctx.fillStyle = '#f2efe9'; ctx.fillRect(0, 0, s, s);
+      for (let v = 0; v < 18; v++) {
+        ctx.strokeStyle = v%3===0?'rgba(170,152,130,0.22)':'rgba(140,136,130,0.16)'; ctx.lineWidth = 1+rand()*4.5;
+        let x = rand()*s, y = 0; ctx.beginPath(); ctx.moveTo(x,y);
+        for (let step = 1; step <= 8; step++) { x += (rand()-0.35)*75; y = (step/8)*s; ctx.lineTo(x,y); } ctx.stroke();
+      }
+    }),
+    white: makeTexture(16, (ctx, s) => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, s, s); }),
+    studioFloor: makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#d8d3cb'; ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = 'rgba(120,114,104,0.09)'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, s-1, s-1);
+    })
+  };
+
+  const MATS = {
+    studio:     { tex: TEX.studioFloor,    tint: [0.85, 0.83, 0.80], rough: 0.92, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    oakFloor:   { tex: TEX.oakFloor,       tint: [1.00, 0.98, 0.95], rough: 0.48, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 1, isWall: 0 },
+    tileFloor:  { tex: TEX.travertineTile, tint: [1.00, 0.99, 0.97], rough: 0.36, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 1, isWall: 0 },
+    dirtyTile:  { tex: TEX.travertineTile, tint: [0.64, 0.61, 0.57], rough: 0.52, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 1, isWall: 0 }, // Clearly distinct darker stone for isolated dirty entry!
+    doormat:    { tex: TEX.rug,            tint: [0.26, 0.25, 0.24], rough: 0.96, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    bathWall:   { tex: TEX.travertineTile, tint: [0.97, 0.95, 0.92], rough: 0.34, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 1 },
+    plaster:    { tex: TEX.plaster,        tint: [1.00, 0.99, 0.97], rough: 0.86, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 1 },
+    wallCap:    { tex: TEX.wallCap,        tint: [1.00, 1.00, 1.00], rough: 0.78, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    brickExt:   { tex: TEX.brickExt,       tint: [0.96, 0.94, 0.92], rough: 0.84, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    frameDark:  { tex: TEX.white,          tint: [0.11, 0.115, 0.125], rough: 0.38, metal: 0.45, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    blackMatte: { tex: TEX.white,          tint: [0.07, 0.07, 0.075], rough: 0.32, metal: 0.65, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    brass:      { tex: TEX.white,          tint: [0.76, 0.62, 0.38], rough: 0.28, metal: 0.85, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    chrome:     { tex: TEX.white,          tint: [0.85, 0.86, 0.88], rough: 0.14, metal: 0.92, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    oakWood:    { tex: TEX.oakWood,        tint: [0.95, 0.90, 0.85], rough: 0.40, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    oakDark:    { tex: TEX.oakWood,        tint: [0.55, 0.49, 0.44], rough: 0.44, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    taupe:      { tex: TEX.plaster,        tint: [0.64, 0.60, 0.55], rough: 0.56, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    taupeDoor:  { tex: TEX.plaster,        tint: [0.80, 0.77, 0.72], rough: 0.52, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    marble:     { tex: TEX.marble,         tint: [0.96, 0.95, 0.93], rough: 0.20, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    ceramic:    { tex: TEX.white,          tint: [0.92, 0.915, 0.905], rough: 0.16, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    appliance:  { tex: TEX.white,          tint: [0.88, 0.88, 0.87], rough: 0.26, metal: 0.15, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    sofaFab:    { tex: TEX.fabric,         tint: [0.82, 0.78, 0.73], rough: 0.90, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    sofaCab:    { tex: TEX.fabric,         tint: [0.68, 0.67, 0.63], rough: 0.90, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    pillowFab:  { tex: TEX.fabric,         tint: [0.56, 0.49, 0.43], rough: 0.88, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    bedLinen:   { tex: TEX.fabric,         tint: [0.89, 0.86, 0.82], rough: 0.88, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    bedThrow:   { tex: TEX.fabric,         tint: [0.58, 0.50, 0.43], rough: 0.92, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    chairFab:   { tex: TEX.fabric,         tint: [0.72, 0.67, 0.61], rough: 0.86, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    rugWool:    { tex: TEX.rug,            tint: [0.88, 0.85, 0.81], rough: 0.95, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    curtain:    { tex: TEX.fabric,         tint: [0.75, 0.70, 0.64], rough: 0.90, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    sheer:      { tex: TEX.fabric,         tint: [0.95, 0.94, 0.92], rough: 0.85, metal: 0.0, alpha: 0.22, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    plant:      { tex: TEX.plaster,        tint: [0.24, 0.36, 0.22], rough: 0.68, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    tvScreen:   { tex: TEX.white,          tint: [0.04, 0.045, 0.055], rough: 0.08, metal: 0.25, alpha: 1, emissive: [0.02,0.025,0.035], isFloor: 0, isWall: 0 },
+    glass:      { tex: TEX.white,          tint: [0.68, 0.78, 0.84], rough: 0.06, metal: 0.15, alpha: 0.24, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    tintedGlass:{ tex: TEX.white,          tint: [0.16, 0.15, 0.14], rough: 0.08, metal: 0.28, alpha: 0.36, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    mirror:     { tex: TEX.white,          tint: [0.86, 0.89, 0.92], rough: 0.05, metal: 0.95, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    warmGlow:   { tex: TEX.white,          tint: [1.00, 0.92, 0.78], rough: 0.40, metal: 0.0, alpha: 1, emissive: [1.9, 1.45, 0.92], isFloor: 0, isWall: 0 },
+    lampShade:  { tex: TEX.fabric,         tint: [0.98, 0.94, 0.86], rough: 0.70, metal: 0.0, alpha: 1, emissive: [0.95, 0.70, 0.40], isFloor: 0, isWall: 0 },
+    clothesA:   { tex: TEX.fabric,         tint: [0.34, 0.36, 0.40], rough: 0.88, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    clothesB:   { tex: TEX.fabric,         tint: [0.66, 0.58, 0.50], rough: 0.88, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    clothesC:   { tex: TEX.fabric,         tint: [0.82, 0.79, 0.75], rough: 0.88, metal: 0.0, alpha: 1, emissive: [0,0,0], isFloor: 0, isWall: 0 },
+    shadowPad:  { tex: TEX.white,          tint: [0, 0, 0],          rough: 1.0,  metal: 0.0, alpha: -0.26, emissive: [0,0,0], isFloor: 0, isWall: 0 }
+  };
+
+  // =========================================================================
+  // 5. GEOMETRY BUILDER
+  // =========================================================================
+  class MeshBuilder {
+    constructor() { this.buckets = new Map(); }
+    _get(matName, group = 'main') {
+      const key = `${group}|${matName}`;
+      let b = this.buckets.get(key);
+      if (!b) { b = { matName, group, data: [] }; this.buckets.set(key, b); }
+      return b.data;
+    }
+    _tri(arr, p0, p1, p2, n, uv0, uv1, uv2, ao0=1, ao1=1, ao2=1) {
+      arr.push(p0[0],p0[1],p0[2],n[0],n[1],n[2],uv0[0],uv0[1],ao0, p1[0],p1[1],p1[2],n[0],n[1],n[2],uv1[0],uv1[1],ao1, p2[0],p2[1],p2[2],n[0],n[1],n[2],uv2[0],uv2[1],ao2);
+    }
+    shadowPad(x0, z0, x1, z1, y = 0.004) {
+      const arr = this._get('shadowPad', 'main');
+      this._tri(arr, [x0,y,z1],[x1,y,z1],[x1,y,z0], [0,1,0], [0,0],[1,0],[1,1], 1,1,1);
+      this._tri(arr, [x0,y,z1],[x1,y,z0],[x0,y,z0], [0,1,0], [0,0],[1,1],[0,1], 1,1,1);
+    }
+    box(x0, y0, z0, x1, y1, z1, mat, opts = {}) {
+      if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
+      const g = opts.group || 'main', uScale = opts.uScale || 1.0;
+      const aoBot = opts.aoBot !== undefined ? opts.aoBot : 0.86, aoTop = opts.aoTop !== undefined ? opts.aoTop : 1.0;
+      const topMat = opts.topMat || mat, sideMat = opts.sideMat || mat;
+      const w = x1-x0, h = y1-y0, d = z1-z0;
+      const pushQuad = (mName, a, b, c, e, n, uLen, vLen, aoA, aoB, aoC, aoE) => {
+        const arr = this._get(mName, g), u1 = uLen*uScale, v1 = vLen*uScale;
+        this._tri(arr, a, b, c, n, [0,0],[u1,0],[u1,v1], aoA, aoB, aoC);
+        this._tri(arr, a, c, e, n, [0,0],[u1,v1],[0,v1], aoA, aoC, aoE);
+      };
+      pushQuad(topMat, [x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], [0,1,0], w, d, aoTop,aoTop,aoTop,aoTop);
+      pushQuad(mat, [x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], [0,-1,0], w, d, aoBot,aoBot,aoBot,aoBot);
+      pushQuad(opts.pzMat || sideMat, [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], [0,0,1], w, h, aoBot,aoBot,aoTop,aoTop);
+      pushQuad(opts.nzMat || sideMat, [x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], [0,0,-1], w, h, aoBot,aoBot,aoTop,aoTop);
+      pushQuad(opts.pxMat || sideMat, [x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], [1,0,0], d, h, aoBot,aoBot,aoTop,aoTop);
+      pushQuad(opts.nxMat || sideMat, [x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], [-1,0,0], d, h, aoBot,aoBot,aoTop,aoTop);
+    }
+    rotBox(cx, y0, cz, w, h, d, yawRad, mat, opts = {}) {
+      const g = opts.group || 'main', uScale = opts.uScale || 1.0;
+      const aoBot = opts.aoBot !== undefined ? opts.aoBot : 0.88, aoTop = opts.aoTop !== undefined ? opts.aoTop : 1.0;
+      const hw = w*0.5, hd = d*0.5, y1 = y0+h, co = Math.cos(yawRad), si = Math.sin(yawRad);
+      const tf = (lx, y, lz) => [cx + lx*co + lz*si, y, cz - lx*si + lz*co];
+      const tn = (nx, ny, nz) => [nx*co + nz*si, ny, -nx*si + nz*co];
+      const arr = this._get(mat, g);
+      const quad = (p0,p1,p2,p3, n, ul, vl, a0,a1,a2,a3) => {
+        this._tri(arr, p0,p1,p2, n, [0,0],[ul*uScale,0],[ul*uScale,vl*uScale], a0,a1,a2);
+        this._tri(arr, p0,p2,p3, n, [0,0],[ul*uScale,vl*uScale],[0,vl*uScale], a0,a2,a3);
+      };
+      const v000=tf(-hw,y0,-hd), v100=tf(hw,y0,-hd), v101=tf(hw,y0,hd), v001=tf(-hw,y0,hd);
+      const v010=tf(-hw,y1,-hd), v110=tf(hw,y1,-hd), v111=tf(hw,y1,hd), v011=tf(-hw,y1,hd);
+      quad(v011,v111,v110,v010, [0,1,0], w, d, aoTop,aoTop,aoTop,aoTop);
+      quad(v000,v100,v101,v001, [0,-1,0], w, d, aoBot,aoBot,aoBot,aoBot);
+      quad(v001,v101,v111,v011, tn(0,0,1), w, h, aoBot,aoBot,aoTop,aoTop);
+      quad(v100,v000,v010,v110, tn(0,0,-1), w, h, aoBot,aoBot,aoTop,aoTop);
+      quad(v101,v100,v110,v111, tn(1,0,0), d, h, aoBot,aoBot,aoTop,aoTop);
+      quad(v000,v001,v011,v010, tn(-1,0,0), d, h, aoBot,aoBot,aoTop,aoTop);
+    }
+    cyl(cx, y0, cz, rBot, rTop, h, segs, mat, opts = {}) {
+      const arr = this._get(mat, opts.group || 'main'), y1 = y0+h;
+      const aoBot = opts.aoBot !== undefined ? opts.aoBot : 0.86, aoTop = opts.aoTop !== undefined ? opts.aoTop : 1.0;
+      for (let i = 0; i < segs; i++) {
+        const a0=(i/segs)*Math.PI*2, a1=((i+1)/segs)*Math.PI*2;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const b0=[cx+c0*rBot,y0,cz+s0*rBot], b1=[cx+c1*rBot,y0,cz+s1*rBot];
+        const t0=[cx+c0*rTop,y1,cz+s0*rTop], t1=[cx+c1*rTop,y1,cz+s1*rTop];
+        const nm=[(c0+c1)*0.5, 0, (s0+s1)*0.5]; const l=Math.hypot(nm[0],nm[2])||1; nm[0]/=l; nm[2]/=l;
+        this._tri(arr, b0, b1, t1, nm, [i/segs,0],[(i+1)/segs,0],[(i+1)/segs,1], aoBot,aoBot,aoTop);
+        this._tri(arr, b0, t1, t0, nm, [i/segs,0],[(i+1)/segs,1],[i/segs,1], aoBot,aoTop,aoTop);
+        if (opts.capTop !== false && rTop > 0.001)
+          this._tri(arr, [cx,y1,cz], t1, t0, [0,1,0], [0.5,0.5],[0.5+c1*0.5,0.5+s1*0.5],[0.5+c0*0.5,0.5+s0*0.5], aoTop,aoTop,aoTop);
+      }
+    }
+    discX(cx, cy, cz, r, thick, segs, mat, dir = 1, opts = {}) {
+      const arr = this._get(mat, opts.group || 'main'), x0 = cx, x1 = cx + thick*dir;
+      for (let i = 0; i < segs; i++) {
+        const a0=(i/segs)*Math.PI*2, a1=((i+1)/segs)*Math.PI*2;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const f0=[x1,cy+s0*r,cz+c0*r], f1=[x1,cy+s1*r,cz+c1*r], b0=[x0,cy+s0*r,cz+c0*r], b1=[x0,cy+s1*r,cz+c1*r];
+        if (dir > 0) this._tri(arr, [x1,cy,cz], f1, f0, [1,0,0], [0.5,0.5],[0.5+c1*0.5,0.5+s1*0.5],[0.5+c0*0.5,0.5+s0*0.5], 1,1,1);
+        else this._tri(arr, [x1,cy,cz], f0, f1, [-1,0,0], [0.5,0.5],[0.5+c0*0.5,0.5+s0*0.5],[0.5+c1*0.5,0.5+s1*0.5], 1,1,1);
+        const nm=[0,(s0+s1)*0.5,(c0+c1)*0.5]; const l=Math.hypot(nm[1],nm[2])||1; nm[1]/=l; nm[2]/=l;
+        this._tri(arr, b0, f0, f1, nm, [0,0],[1,0],[1,1], 0.9,1,1);
+        this._tri(arr, b0, f1, b1, nm, [0,0],[1,1],[0,1], 0.9,1,0.9);
+      }
+    }
+    discZ(cx, cy, cz, r, thick, segs, mat, dir = 1, opts = {}) {
+      const arr = this._get(mat, opts.group || 'main'), z0 = cz, z1 = cz + thick*dir;
+      for (let i = 0; i < segs; i++) {
+        const a0=(i/segs)*Math.PI*2, a1=((i+1)/segs)*Math.PI*2;
+        const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+        const f0=[cx+c0*r,cy+s0*r,z1], f1=[cx+c1*r,cy+s1*r,z1], b0=[cx+c0*r,cy+s0*r,z0], b1=[cx+c1*r,cy+s1*r,z0];
+        if (dir > 0) this._tri(arr, [cx,cy,z1], f0, f1, [0,0,1], [0.5,0.5],[0.5+c0*0.5,0.5+s0*0.5],[0.5+c1*0.5,0.5+s1*0.5], 1,1,1);
+        else this._tri(arr, [cx,cy,z1], f1, f0, [0,0,-1], [0.5,0.5],[0.5+c1*0.5,0.5+s1*0.5],[0.5+c0*0.5,0.5+s0*0.5], 1,1,1);
+        const nm=[(c0+c1)*0.5,(s0+s1)*0.5,0]; const l=Math.hypot(nm[0],nm[1])||1; nm[0]/=l; nm[1]/=l;
+        this._tri(arr, b0, f0, f1, nm, [0,0],[1,0],[1,1], 0.9,1,1);
+        this._tri(arr, b0, f1, b1, nm, [0,0],[1,1],[0,1], 0.9,1,0.9);
+      }
+    }
+    cushion(x0, y0, z0, x1, y1, z1, mat, bevel = 0.035) {
+      const b = Math.min(bevel, (x1-x0)*0.22, (y1-y0)*0.32, (z1-z0)*0.22);
+      this.box(x0, y0+b*0.4, z0, x1, y1-b, z1, mat, { uScale: 1.4, aoBot: 0.80, aoTop: 0.98 });
+      this.box(x0+b, y1-b, z0+b, x1-b, y1, z1-b, mat, { uScale: 1.4, aoBot: 0.97, aoTop: 1.0 });
+      const arr = this._get(mat, 'main');
+      const addBevel = (p0,p1,p2,p3, nx,ny,nz) => {
+        const l=Math.hypot(nx,ny,nz)||1; const n=[nx/l,ny/l,nz/l];
+        this._tri(arr, p0,p1,p2, n, [0,0],[1,0],[1,0.2], 0.95,0.95,1);
+        this._tri(arr, p0,p2,p3, n, [0,0],[1,0.2],[0,0.2], 0.95,1,1);
+      };
+      const yt0 = y1-b, yt1 = y1;
+      addBevel([x0,yt0,z1],[x1,yt0,z1],[x1-b,yt1,z1-b],[x0+b,yt1,z1-b], 0, 0.7, 0.7);
+      addBevel([x1,yt0,z0],[x0,yt0,z0],[x0+b,yt1,z0+b],[x1-b,yt1,z0+b], 0, 0.7,-0.7);
+      addBevel([x1,yt0,z1],[x1,yt0,z0],[x1-b,yt1,z0+b],[x1-b,yt1,z1-b], 0.7, 0.7, 0);
+      addBevel([x0,yt0,z0],[x0,yt0,z1],[x0+b,yt1,z1-b],[x0+b,yt1,z0+b],-0.7, 0.7, 0);
+    }
+    buildGPU() {
+      const batches = [];
+      for (const b of this.buckets.values()) {
+        if (!b.data.length) continue;
+        const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+        gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.data), gl.STATIC_DRAW);
+        const stride = 9 * 4;
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32);
+        gl.bindVertexArray(null);
+        batches.push({ vao, vbo, count: b.data.length / 9, matName: b.matName, mat: MATS[b.matName], group: b.group });
+      }
+      return batches;
+    }
+  }
+
+  // =========================================================================
+  // 6. BUILD RADICAL REPLANNING MODEL (Zero-Dirty-Transit + 25m² Kitchen-Living + Laundry!)
+  // =========================================================================
+  function buildApartment(wallHeight) {
+    const mb = new MeshBuilder();
+    const H = wallHeight, fullMode = H > 2.7;
+    const wardH = fullMode ? 2.94 : Math.min(H - 0.04, 2.34);
+
+    // Studio Plinth & Base
+    mb.box(-60, -0.30, -60, 70, -0.26, 70, 'studio', { uScale: 0.5, aoBot: 1, aoTop: 1 });
+    mb.box(-T_EXT, -0.26, -T_TOP, X_MAX + T_EXT, 0.0, D_TOTAL + T_EXT, 'wallCap', { uScale: 0.4, aoBot: 0.75, aoTop: 0.95 });
+
+    // --- ROOM FLOORS (Visual Clean vs. Dirty Zone Separation!) ---
+    // Bay 0 (Widened 25m² Kitchen-Living): Warm Oak in lounge/dining (Z:[0, 5.28]), Travertine tile in kitchen (Z:[5.28, 7.04])
+    mb.box(0, -0.01, 0, X_W0, 0.002, 5.28, 'oakFloor', { uScale: 0.48, aoTop: 1.0 });
+    mb.box(0, -0.01, 5.28, X_W0, 0.002, D_TOTAL, 'tileFloor', { uScale: 0.85, aoTop: 1.0 });
+    // Clean Central Corridor (Z:[4.36, 5.56], X:[3.55, 7.70]): Continuous WARM EUROPEAN OAK — visually signalling 100% CLEAN ZONE!
+    mb.box(X_W0, -0.01, Z_HALL_0, X_BTH_W, 0.002, Z_LOW_0, 'oakFloor', { uScale: 0.48, aoTop: 1.0 });
+    // Master Bedroom (X:[3.67, 6.68], Z:[0, 4.24]): Warm Oak
+    mb.box(X_B1_0, -0.01, 0, X_B1_1, 0.002, Z_TOP_R, 'oakFloor', { uScale: 0.48, aoTop: 1.0 });
+    // Cabinet-Lounge / Future Kids Room (X:[6.80, 9.65], Z:[1.26, 4.24]): Warm Oak
+    mb.box(X_B2_0, -0.01, Z_CAB_0, X_MAX, 0.002, Z_TOP_R, 'oakFloor', { uScale: 0.48, aoTop: 1.0 });
+    // Private Panoramic Loggia (X:[6.80, 9.65], Z:[0, 1.14]): Light Travertine Tile
+    mb.box(X_B2_0, -0.01, 0, X_MAX, 0.002, L_LOG, 'tileFloor', { uScale: 0.85, aoTop: 1.0 });
+    // Expanded Spa Bathroom (X:[7.82, 9.65], Z:[4.36, 7.04]): Warm Travertine Tile
+    mb.box(X_BTH_0, -0.01, Z_HALL_0, X_MAX, 0.002, D_TOTAL, 'tileFloor', { uScale: 0.85, aoTop: 1.0 });
+    // Dedicated Laundry & Wardrobe Room (X:[3.67, 5.58], Z:[5.56, 7.04]): Clean Travertine Tile
+    mb.box(X_B1_0, -0.01, Z_LOW_0, X_LND_1, 0.002, D_TOTAL, 'tileFloor', { uScale: 0.85, aoTop: 1.0 });
+    // ISOLATED DEAD-END DIRTY ENTRY ZONE (X:[5.70, 7.70], Z:[5.56, 7.04]): Darker Warm Slate-Stone Tile — crisp visual boundary!
+    mb.box(X_ENT_0, -0.01, Z_LOW_0, X_BTH_W, 0.002, D_TOTAL, 'dirtyTile', { uScale: 0.85, aoTop: 1.0 });
+    // Slim brass threshold strip separating Dirty Entry (Z=5.56) from Clean Oak Hall!
+    mb.box(6.45, 0.002, Z_LOW_0 - 0.015, 7.69, 0.006, Z_LOW_0 + 0.015, 'brass');
+    // Doorway floor fills
+    mb.box(3.80, -0.01, Z_TOP_R, 4.65, 0.002, Z_HALL_0, 'oakFloor', { uScale: 0.48 });
+    mb.box(6.90, -0.01, Z_TOP_R, 7.70, 0.002, Z_HALL_0, 'oakFloor', { uScale: 0.48 });
+    mb.box(X_BTH_W, -0.01, 4.46, X_BTH_0, 0.002, 5.26, 'tileFloor', { uScale: 0.85 });
+    mb.box(4.15, -0.01, Z_HALL_1, 5.00, 0.002, Z_LOW_0, 'tileFloor', { uScale: 0.85 });
+    mb.box(7.75, -0.01, L_LOG, 8.55, 0.002, Z_CAB_0, 'tileFloor', { uScale: 0.85 });
+    mb.box(6.48, -0.01, D_TOTAL, 7.46, 0.002, D_TOTAL + T_EXT, 'dirtyTile', { uScale: 0.85 });
+
+    // --- EXTERIOR & NEW INTERIOR PARTITIONS ---
+    const addExtWall = (x0, y0, z0, x1, y1, z1, opts={}) => {
+      mb.box(x0, y0, z0, x1, y1, z1, 'plaster', { topMat: (y1 >= H-0.01)?'wallCap':'plaster', uScale: 0.45, aoBot: 0.82, aoTop: 1.0, ...opts });
+    };
+    const addIntWall = (x0, y0, z0, x1, y1, z1, opts={}) => {
+      mb.box(x0, y0, z0, x1, y1, z1, 'plaster', { topMat: (y1 >= H-0.01)?'wallCap':'plaster', uScale: 0.5, aoBot: 0.84, aoTop: 1.0, ...opts });
+    };
+
+    // 1. Fixed Exterior Brick Facade with 3 Enlarged Windows
+    const winSill = 0.55, winTop = Math.min(H, 2.65);
+    const wins = [{ x0: 0.65, x1: 2.45, panes: 3 }, { x0: 3.85, x1: 5.65, panes: 3 }, { x0: 6.95, x1: 9.10, panes: 3 }];
+    let curX = -T_EXT;
+    for (const w of wins) {
+      addExtWall(curX, 0, -T_TOP, w.x0, H, 0, { nzMat: 'brickExt', nxMat: curX < 0 ? 'brickExt' : 'plaster', group: 'wall_top' });
+      addExtWall(w.x0, 0, -T_TOP, w.x1, winSill, 0, { nzMat: 'brickExt', topMat: 'marble', group: 'wall_top' });
+      mb.box(w.x0 - 0.03, winSill - 0.03, -T_TOP + 0.14, w.x1 + 0.03, winSill + 0.015, 0.04, 'marble', { uScale: 0.6, group: 'wall_top' });
+      if (H > winTop + 0.02) addExtWall(w.x0, winTop, -T_TOP, w.x1, H, 0, { nzMat: 'brickExt', group: 'wall_top' });
+      const fz0 = -0.34, fz1 = -0.24, ft = 0.055;
+      mb.box(w.x0, winSill, fz0, w.x1, winSill + ft, fz1, 'frameDark', { group: 'wall_top' });
+      mb.box(w.x0, winTop - ft, fz0, w.x1, winTop, fz1, 'frameDark', { group: 'wall_top' });
+      mb.box(w.x0, winSill, fz0, w.x0 + ft, winTop, fz1, 'frameDark', { group: 'wall_top' });
+      mb.box(w.x1 - ft, winSill, fz0, w.x1, winTop, fz1, 'frameDark', { group: 'wall_top' });
+      for (let p = 1; p < w.panes; p++) {
+        const mx = w.x0 + (w.x1 - w.x0) * (p / w.panes);
+        mb.box(mx - 0.024, winSill, fz0, mx + 0.024, winTop, fz1, 'frameDark', { group: 'wall_top' });
+      }
+      const transY = winSill + (winTop - winSill) * 0.72;
+      if (winTop - winSill > 1.55) mb.box(w.x0 + ft, transY - 0.02, fz0 + 0.01, w.x1 - ft, transY + 0.02, fz1 - 0.01, 'frameDark', { group: 'wall_top' });
+      mb.box(w.x0 + ft, winSill + ft, -0.30, w.x1 - ft, winTop - ft, -0.28, 'glass', { group: 'glass_top' });
+      if (w.x0 < 6.0) mb.box(w.x0 + 0.25, 0.14, 0.01, w.x1 - 0.25, 0.46, 0.08, 'ceramic', { group: 'wall_top' });
+      curX = w.x1;
+    }
+    addExtWall(curX, 0, -T_TOP, X_MAX + T_EXT, H, 0, { nzMat: 'brickExt', pxMat: 'brickExt', group: 'wall_top' });
+
+    // Fixed Perimeter Side & Corridor Walls
+    addExtWall(-T_EXT, 0, 0, 0, H, D_TOTAL, { nxMat: 'brickExt', group: 'wall_left' });
+    addExtWall(X_MAX, 0, 0, X_MAX + T_EXT, H, Z_HALL_0, { pxMat: 'brickExt', group: 'wall_right' });
+    addExtWall(X_MAX, 0, Z_HALL_0, X_MAX + T_EXT, H, D_TOTAL, { pxMat: 'brickExt', nxMat: 'bathWall', group: 'wall_right' });
+    const entX0 = 6.48, entX1 = 7.46, doorH = Math.min(H, 2.20);
+    addExtWall(-T_EXT, 0, D_TOTAL, entX0, H, D_TOTAL + T_EXT, { pzMat: 'brickExt', nxMat: 'brickExt', group: 'wall_bot' });
+    addExtWall(entX1, 0, D_TOTAL, X_MAX + T_EXT, H, D_TOTAL + T_EXT, { pzMat: 'brickExt', pxMat: 'brickExt', nzMat: 'bathWall', group: 'wall_bot' });
+    if (H > doorH + 0.02) addExtWall(entX0, doorH, D_TOTAL, entX1, H, D_TOTAL + T_EXT, { pzMat: 'brickExt', group: 'wall_bot' });
+    mb.box(entX0, 0, D_TOTAL + 0.05, entX0 + 0.05, doorH, D_TOTAL + 0.36, 'frameDark', { group: 'wall_bot' });
+    mb.box(entX1 - 0.05, 0, D_TOTAL + 0.05, entX1, doorH, D_TOTAL + 0.36, 'frameDark', { group: 'wall_bot' });
+    mb.box(entX0, doorH - 0.05, D_TOTAL + 0.05, entX1, doorH, D_TOTAL + 0.36, 'frameDark', { group: 'wall_bot' });
+    mb.box(entX0 + 0.05, 0.01, D_TOTAL + 0.14, entX1 - 0.05, doorH - 0.04, D_TOTAL + 0.22, 'frameDark', { nzMat: 'oakDark', group: 'wall_bot' });
+    mb.box(entX0 + 0.11, 0.94, D_TOTAL + 0.11, entX0 + 0.16, 1.18, D_TOTAL + 0.25, 'blackMatte', { group: 'wall_bot' });
+    mb.box(entX0 + 0.14, 1.02, D_TOTAL + 0.08, entX0 + 0.27, 1.045, D_TOTAL + 0.12, 'brass', { group: 'wall_bot' });
+
+    // Door Helper
+    const addDoorOpening = (axis, pos, d0, d1, hDoor, swingDir, hingeAtEnd) => {
+      const dh = Math.min(H, hDoor), t = T_INT;
+      if (axis === 'X') {
+        if (H > dh + 0.02) addIntWall(pos, dh, d0, pos + t, H, d1);
+        mb.box(pos - 0.01, 0, d0, pos + t + 0.01, dh, d0 + 0.04, 'taupeDoor');
+        mb.box(pos - 0.01, 0, d1 - 0.04, pos + t + 0.01, dh, d1, 'taupeDoor');
+        mb.box(pos - 0.01, dh - 0.04, d0, pos + t + 0.01, dh, d1, 'taupeDoor');
+        const leafW = (d1 - d0) - 0.08;
+        const hz = hingeAtEnd ? d1 - 0.04 : d0 + 0.04;
+        const hx = swingDir < 0 ? pos + 0.01 : pos + t - 0.01;
+        const baseYaw = hingeAtEnd ? Math.PI : 0;
+        const yaw = baseYaw + (swingDir < 0 ? (hingeAtEnd ? 0.76 : -0.76) : (hingeAtEnd ? -0.76 : 0.76));
+        mb.rotBox(hx + Math.sin(yaw)*leafW*0.5, 0.01, hz + Math.cos(yaw)*leafW*0.5, 0.042, dh - 0.05, leafW, yaw, 'taupeDoor', { uScale: 0.4 });
+        mb.rotBox(hx + Math.sin(yaw)*leafW*0.86, 0.98, hz + Math.cos(yaw)*leafW*0.86, 0.11, 0.024, 0.03, yaw, 'blackMatte');
+      } else {
+        if (H > dh + 0.02) addIntWall(d0, dh, pos, d1, H, pos + t);
+        mb.box(d0, 0, pos - 0.01, d0 + 0.04, dh, pos + t + 0.01, 'taupeDoor');
+        mb.box(d1 - 0.04, 0, pos - 0.01, d1, dh, pos + t + 0.01, 'taupeDoor');
+        mb.box(d0, dh - 0.04, pos - 0.01, d1, dh, pos + t + 0.01, 'taupeDoor');
+        const leafW = (d1 - d0) - 0.08;
+        const hx = hingeAtEnd ? d1 - 0.04 : d0 + 0.04;
+        const hz = swingDir < 0 ? pos + 0.01 : pos + t - 0.01;
+        const ang = swingDir < 0 ? (hingeAtEnd ? -0.78 : 0.78) : (hingeAtEnd ? 0.78 : -0.78);
+        const cx = hx + (hingeAtEnd ? -1 : 1) * Math.cos(ang) * (leafW * 0.5);
+        const cz = hz + swingDir * Math.abs(Math.sin(ang)) * (leafW * 0.5);
+        const yaw = hingeAtEnd ? -ang : ang;
+        mb.rotBox(cx, 0.01, cz, leafW, dh - 0.05, 0.042, yaw, 'taupeDoor', { uScale: 0.4 });
+        mb.rotBox(hx + (hingeAtEnd?-1:1)*Math.cos(ang)*leafW*0.86, 0.98, hz + swingDir*Math.abs(Math.sin(ang))*leafW*0.86, 0.03, 0.024, 0.11, yaw, 'blackMatte');
+      }
+    };
+
+    // --- NEW REBUILT INTERIOR PARTITIONS ---
+    // 1) NEW Wall 0-1 at X=[3.55, 3.67] (shifted 46cm right!): Open Oak Portal [4.36, 5.44] straight into Clean Central Hall!
+    addIntWall(X_W0, 0, 0, X_B1_0, H, Z_HALL_0);
+    const portH = fullMode ? 2.30 : H;
+    if (fullMode) {
+      addIntWall(X_W0, portH, Z_HALL_0, X_B1_0, H, Z_HALL_1);
+      mb.box(X_W0 - 0.01, portH - 0.04, Z_HALL_0, X_B1_0 + 0.01, portH, Z_HALL_1, 'oakWood');
+    }
+    mb.box(X_W0 - 0.01, 0, Z_HALL_0, X_B1_0 + 0.01, portH, Z_HALL_0 + 0.04, 'oakWood');
+    mb.box(X_W0 - 0.01, 0, Z_HALL_1 - 0.04, X_B1_0 + 0.01, portH, Z_HALL_1, 'oakWood');
+    addIntWall(X_W0, 0, Z_HALL_1, X_B1_0, H, D_TOTAL); // Solid wall behind kitchen & laundry riser!
+
+    // 2) NEW Wall 1-2 at X=[6.68, 6.80] (Master Bedroom <-> Loggia & Cabinet-Lounge, Z:[0, 4.36])
+    addIntWall(X_B1_1, 0, 0, X_B2_0, H, Z_HALL_0);
+
+    // 3) NEW Horizontal North Wall of Clean Hall at Z=[4.24, 4.36] (spanning Master Bedroom & Cabinet-Lounge!)
+    // Master Bedroom door at X=[3.80, 4.65]; Cabinet-Lounge door at X=[6.90, 7.70]
+    addIntWall(X_B1_0, 0, Z_TOP_R, 3.80, H, Z_HALL_0);
+    addDoorOpening('Z', Z_TOP_R, 3.80, 4.65, 2.15, -1, false); // Swings into Master Bedroom
+    addIntWall(4.65, 0, Z_TOP_R, 6.90, H, Z_HALL_0);
+    addDoorOpening('Z', Z_TOP_R, 6.90, 7.70, 2.15, -1, false); // Swings into Cabinet-Lounge
+    addIntWall(7.70, 0, Z_TOP_R, X_MAX, H, Z_HALL_0, { pzMat: 'bathWall' }); // Top wall of Expanded Spa Bathroom!
+
+    // 4) NEW Horizontal South Wall of Clean Hall at Z=[5.44, 5.56] (Separating Clean Hall from Laundry & Dirty Entry!)
+    // Laundry/Wardrobe Room portal at X=[4.15, 5.00] (clean oak trim, wide 85 cm clear opening!)
+    addIntWall(X_B1_0, 0, Z_HALL_1, 4.15, H, Z_LOW_0);
+    if (fullMode) {
+      addIntWall(4.15, portH, Z_HALL_1, 5.00, H, Z_LOW_0);
+      mb.box(4.15, portH - 0.04, Z_HALL_1 - 0.01, 5.00, portH, Z_LOW_0 + 0.01, 'oakWood');
+    }
+    mb.box(4.15, 0, Z_HALL_1 - 0.01, 4.19, portH, Z_LOW_0 + 0.01, 'oakWood');
+    mb.box(4.96, 0, Z_HALL_1 - 0.01, 5.00, portH, Z_LOW_0 + 0.01, 'oakWood');
+    addIntWall(5.00, 0, Z_HALL_1, 6.45, H, Z_LOW_0); // Partition screening pouf/slats cleanly from Clean Hall!
+    // Open architectural entry passage X=[6.45, 7.70] stepping North out of Dirty Entry into Clean Hall!
+
+    // 5) NEW Partition between Walk-in Laundry (X:[3.67, 5.58]) & Isolated Dirty Entry (X:[5.70, 7.70]) at X=[5.58, 5.70], Z:[5.44, 7.04]
+    addIntWall(X_LND_1, 0, Z_HALL_1, X_ENT_0, H, D_TOTAL);
+
+    // 6) REBUILT Bathroom West Wall at X=[7.70, 7.82], Z:[4.36, 7.04] — DOOR AT Z=[4.46, 5.26] (100% IN CLEAN HALL! SOLID WALL AT DIRTY ENTRY Z:[5.26, 7.04]!)
+    addIntWall(X_BTH_W, 0, Z_HALL_0, X_BTH_0, H, 4.46, { pxMat: 'bathWall' });
+    addDoorOpening('X', X_BTH_W, 4.46, 5.26, 2.15, 1, false); // Swings neatly inward into Spa Bathroom!
+    addIntWall(X_BTH_W, 0, 5.26, X_BTH_0, H, D_TOTAL, { pxMat: 'bathWall' }); // 100% SOLID separating Bathroom from Dirty Entry!
+
+    // 7) Loggia Glazed Partition at Z=[1.14, 1.26], X=[6.80, 9.65]
+    const balTop = Math.min(H, 2.34);
+    addIntWall(X_B2_0, 0, L_LOG, 7.00, H, Z_CAB_0);
+    addIntWall(7.00, 0, L_LOG, 7.80, 0.82, Z_CAB_0, { topMat: 'marble' });
+    mb.box(6.98, 0.80, L_LOG - 0.02, 7.82, 0.835, Z_CAB_0 + 0.03, 'marble');
+    addIntWall(8.60, 0, L_LOG, X_MAX, H, Z_CAB_0);
+    if (H > balTop + 0.02) addIntWall(7.00, balTop, L_LOG, 8.60, H, Z_CAB_0);
+    mb.box(7.00, 0.82, 1.17, 7.80, 0.87, 1.23, 'frameDark');
+    mb.box(7.00, balTop - 0.05, 1.17, 8.60, balTop, 1.23, 'frameDark');
+    mb.box(7.00, 0.82, 1.17, 7.05, balTop, 1.23, 'frameDark');
+    mb.box(7.77, 0.0, 1.17, 7.83, balTop, 1.23, 'frameDark');
+    mb.box(8.55, 0.0, 1.17, 8.60, balTop, 1.23, 'frameDark');
+    mb.box(7.05, 0.87, 1.19, 7.77, balTop - 0.05, 1.21, 'glass');
+    mb.box(7.83, 0.02, 1.18, 8.55, 0.14, 1.22, 'frameDark');
+    mb.box(7.83, 0.14, 1.19, 8.55, balTop - 0.05, 1.21, 'glass');
+
+    // Curtains Helper
+    const addCurtains = (x0, x1, zWall = 0.0, leftPad = 0.48, rightPad = 0.48) => {
+      const ch = Math.min(H - 0.04, 2.94), zS = zWall + 0.06, zL = zWall + 0.11;
+      mb.box(x0 - leftPad - 0.02, ch, zS, x1 + rightPad + 0.02, ch + 0.025, zL + 0.02, 'frameDark');
+      for (let i = 0; i < 7; i++) {
+        const fx = x0 + (x1 - x0) * (i / 7), w = (x1 - x0) / 7;
+        mb.box(fx, 0.03, zS + (i%2)*0.022, fx + w - 0.01, ch, zS + 0.028 + (i%2)*0.022, 'sheer');
+      }
+      if (leftPad > 0.15) {
+        const nL = Math.max(3, Math.round(leftPad / 0.095));
+        for (let f = 0; f < nL; f++) {
+          const fx = (x0 - leftPad) + f*(leftPad/nL), dOff = (f%2)*0.036;
+          mb.box(fx, 0.02, zL + dOff, fx + (leftPad/nL) - 0.01, ch, zL + 0.065 + dOff, 'curtain', { uScale: 0.7, aoBot: 0.80 });
+        }
+      }
+      if (rightPad > 0.15) {
+        const nR = Math.max(3, Math.round(rightPad / 0.095));
+        for (let f = 0; f < nR; f++) {
+          const fx = (x1 + 0.02) + f*(rightPad/nR), dOff = (f%2)*0.036;
+          mb.box(fx, 0.02, zL + dOff, fx + (rightPad/nR) - 0.01, ch, zL + 0.065 + dOff, 'curtain', { uScale: 0.7, aoBot: 0.80 });
+        }
+      }
+    };
+
+    // =========================================================================
+    // ZONE 1: WIDENED 25.0 м² GRAND KITCHEN-LIVING ROOM (X:[0, 3.55], Z:[0, 7.04])
+    // =========================================================================
+    addCurtains(0.65, 2.45, 0.0, 0.48, 0.56);
+    const kitTopH = fullMode ? 2.94 : Math.min(H - 0.04, 2.34);
+
+    // A) DESIGNER L-SHAPED KITCHEN AT BOTTOM WALL OVER EXTRA RISER (3.53 + 1.35 m!)
+    // Tall Oak Built-in Fridge + Oven/Microwave Tower on Bottom-Left (X:[0.01, 0.63], Z:[5.68, 7.03])
+    mb.box(0.01, 0.0, 5.69, 0.62, 0.10, 7.03, 'frameDark');
+    mb.box(0.01, 0.10, 5.68, 0.63, kitTopH, 7.03, 'oakWood', { uScale: 0.75, aoBot: 0.78 });
+    mb.box(0.628, 0.10, 6.35, 0.638, kitTopH, 6.365, 'oakDark');
+    mb.box(0.625, 0.82, 5.73, 0.642, 1.40, 6.31, 'frameDark');
+    mb.box(0.638, 0.90, 5.79, 0.648, 1.32, 6.25, 'tvScreen');
+    mb.box(0.642, 1.34, 5.82, 0.658, 1.36, 6.22, 'chrome');
+    mb.box(0.625, 1.45, 5.73, 0.642, 1.82, 6.31, 'frameDark');
+    mb.box(0.638, 1.50, 5.79, 0.648, 1.76, 6.25, 'tvScreen');
+    // Long Bottom Countertop Run (X:[0.63, 3.54], Z:[6.41, 7.03], 2.91 m wide!)
+    mb.box(0.63, 0.0, 6.44, 3.54, 0.10, 7.03, 'frameDark');
+    mb.box(0.63, 0.10, 6.41, 3.54, 0.88, 7.03, 'oakWood', { uScale: 0.8, aoBot: 0.76 });
+    for (let sx of [1.28, 1.94, 2.60, 3.16]) mb.box(sx - 0.005, 0.12, 6.404, sx + 0.005, 0.86, 6.414, 'oakDark');
+    mb.box(0.63, 0.88, 6.39, 3.54, 0.92, 7.03, 'marble', { uScale: 0.7 });
+    mb.box(0.63, 0.92, 7.00, 3.54, 1.52, 7.035, 'marble', { uScale: 0.6 });
+    mb.box(0.63, 1.52, 6.67, 3.54, kitTopH, 7.03, 'taupe', { uScale: 0.5, aoBot: 0.82 });
+    mb.box(0.66, 1.505, 6.70, 3.50, 1.52, 6.73, 'warmGlow');
+    // 4-Burner Induction Cooktop (X:[1.35, 1.95]) + Under-Mount Sink RIGHT AT EXTRA RISER (X:[2.80, 3.36])!
+    mb.box(1.35, 0.92, 6.48, 1.95, 0.93, 6.96, 'blackMatte');
+    for (let [bx, bz] of [[1.52,6.62],[1.78,6.62],[1.52,6.82],[1.78,6.82]]) mb.cyl(bx, 0.93, bz, 0.062, 0.062, 0.004, 16, 'frameDark');
+    mb.box(2.82, 0.90, 6.50, 3.36, 0.926, 6.90, 'frameDark');
+    mb.cyl(3.09, 0.92, 6.94, 0.018, 0.016, 0.28, 12, 'blackMatte');
+    mb.box(3.075, 1.18, 6.76, 3.105, 1.205, 6.94, 'blackMatte');
+    mb.cyl(3.09, 1.11, 6.77, 0.013, 0.013, 0.08, 10, 'blackMatte');
+
+    // B) SPACIOUS 4-PERSON DINING TABLE (1.44 × 0.84 m, X:[0.32, 1.76], Z:[4.26, 5.10]) — Leaves 1.79 m wide open entry from Clean Hall!
+    const dtx0 = 0.32, dtx1 = 1.76, dtz0 = 4.26, dtz1 = 5.10;
+    mb.shadowPad(dtx0 - 0.08, dtz0 - 0.08, dtx1 + 0.08, dtz1 + 0.08);
+    mb.box(dtx0, 0.715, dtz0, dtx1, 0.75, dtz1, 'oakWood', { uScale: 0.9 });
+    for (let lx of [dtx0 + 0.10, dtx1 - 0.10]) for (let lz of [dtz0 + 0.08, dtz1 - 0.08]) mb.cyl(lx, 0, lz, 0.022, 0.028, 0.715, 10, 'oakDark');
+    mb.cyl((dtx0+dtx1)*0.5, 0.75, (dtz0+dtz1)*0.5, 0.085, 0.125, 0.065, 16, 'ceramic');
+    const addChair = (cx, cz, yaw) => {
+      mb.shadowPad(cx - 0.24, cz - 0.24, cx + 0.24, cz + 0.24);
+      mb.rotBox(cx, 0.43, cz, 0.44, 0.06, 0.44, yaw, 'chairFab');
+      const co = Math.cos(yaw), si = Math.sin(yaw);
+      mb.rotBox(cx + (-0.19)*si, 0.47, cz + (-0.19)*co, 0.44, 0.34, 0.055, yaw, 'chairFab');
+      for (let lx of [-0.18, 0.18]) for (let lz of [-0.18, 0.18]) mb.cyl(cx + lx*co + lz*si, 0, cz - lx*si + lz*co, 0.014, 0.018, 0.43, 8, 'oakDark');
+    };
+    addChair(0.74, dtz0 - 0.16, 0); addChair(1.34, dtz0 - 0.16, 0);
+    addChair(0.74, dtz1 + 0.16, Math.PI); addChair(1.34, dtz1 + 0.16, Math.PI);
+
+    // C) WIDE SUNLIT LIVING LOUNGE (3.55 × 3.85 m!) — Extra-wide 2.10 m viewing distance to 65" TV!
+    mb.shadowPad(0.55, 0.80, 2.95, 3.82, 0.003);
+    mb.box(0.58, 0.005, 0.84, 2.92, 0.020, 3.78, 'rugWool', { uScale: 1.5, aoBot: 0.75 });
+    // Plush 3.00 × 1.82 m L-Shaped Bouclé Sectional Sofa (Z:[0.82, 3.82])
+    mb.shadowPad(0.04, 0.80, 1.92, 3.84, 0.022);
+    mb.box(0.08, 0.0, 0.84, 1.02, 0.07, 3.80, 'oakDark');
+    mb.box(1.02, 0.0, 0.84, 1.86, 0.07, 1.74, 'oakDark');
+    mb.box(0.06, 0.07, 0.82, 1.06, 0.24, 3.82, 'sofaFab', { uScale: 1.4, aoBot: 0.72 });
+    mb.box(1.06, 0.07, 0.82, 1.88, 0.24, 1.76, 'sofaFab', { uScale: 1.4, aoBot: 0.72 });
+    mb.cushion(0.06, 0.24, 0.82, 0.30, 0.78, 3.82, 'sofaFab', 0.03);
+    mb.cushion(0.06, 0.24, 0.82, 1.10, 0.62, 1.04, 'sofaFab', 0.025);
+    mb.cushion(0.06, 0.24, 3.60, 1.06, 0.62, 3.82, 'sofaFab', 0.025);
+    mb.cushion(0.30, 0.24, 1.04, 1.88, 0.44, 1.76, 'sofaFab', 0.035);
+    mb.cushion(0.30, 0.24, 1.78, 1.06, 0.44, 2.68, 'sofaFab', 0.035);
+    mb.cushion(0.30, 0.24, 2.70, 1.06, 0.44, 3.60, 'sofaFab', 0.035);
+    mb.cushion(0.30, 0.44, 1.06, 0.48, 0.82, 1.75, 'sofaFab', 0.035);
+    mb.cushion(0.30, 0.44, 1.79, 0.48, 0.82, 2.67, 'sofaFab', 0.035);
+    mb.cushion(0.30, 0.44, 2.71, 0.48, 0.82, 3.58, 'sofaFab', 0.035);
+    mb.rotBox(0.56, 0.44, 1.32, 0.14, 0.36, 0.38, 0.30, 'pillowFab');
+    mb.rotBox(0.56, 0.44, 3.18, 0.14, 0.36, 0.38, -0.26, 'pillowFab');
+    mb.rotBox(0.58, 0.44, 3.38, 0.12, 0.30, 0.32, 0.40, 'bedLinen');
+    // Nesting Coffee Tables
+    mb.shadowPad(1.40, 2.08, 2.18, 3.20, 0.022);
+    mb.cyl(1.82, 0.020, 2.42, 0.13, 0.15, 0.35, 20, 'oakDark');
+    mb.cyl(1.82, 0.370, 2.42, 0.32, 0.32, 0.03, 24, 'marble');
+    mb.cyl(1.66, 0.020, 2.94, 0.10, 0.11, 0.29, 18, 'oakWood');
+    mb.cyl(1.66, 0.310, 2.94, 0.23, 0.23, 0.028, 22, 'taupe');
+    mb.cyl(1.86, 0.402, 2.36, 0.055, 0.04, 0.14, 14, 'ceramic');
+    // Floating Oak TV Console (2.50 × 0.42 m) + 65" OLED TV + Oak Slats along NEW shifted Right Wall X=3.55!
+    mb.shadowPad(3.08, 1.20, 3.54, 3.74);
+    mb.box(3.13, 0.20, 1.22, 3.54, 0.49, 3.72, 'oakWood', { uScale: 0.9, aoBot: 0.72 });
+    mb.box(3.12, 0.468, 1.22, 3.54, 0.495, 3.72, 'marble', { uScale: 0.6 });
+    for (let gz of [1.85, 2.47, 3.10]) mb.box(3.122, 0.22, gz - 0.005, 3.135, 0.46, gz + 0.005, 'oakDark');
+    mb.box(3.50, 1.02, 1.74, 3.54, 1.85, 3.20, 'frameDark');
+    mb.box(3.492, 1.04, 1.76, 3.502, 1.83, 3.18, 'tvScreen');
+    for (let sz = 0.26; sz <= 1.04; sz += 0.075) mb.box(3.51, 0.07, sz, 3.545, Math.min(H - 0.06, 2.88), sz + 0.036, 'oakWood', { uScale: 0.7 });
+    // Olive Plant near window
+    mb.cyl(0.32, 0.0, 0.44, 0.13, 0.16, 0.34, 14, 'ceramic');
+    mb.cyl(0.32, 0.34, 0.44, 0.02, 0.015, 0.50, 8, 'oakDark');
+    for (let i = 0; i < 6; i++) { const a = i*1.05; mb.cyl(0.32+Math.cos(a)*0.11, 0.72+(i%3)*0.15, 0.44+Math.sin(a)*0.11, 0.10, 0.05, 0.15, 10, 'plant'); }
+
+    // =========================================================================
+    // ZONE 2: MASTER BEDROOM (12.8 м², X:[3.67, 6.68], Z:[0, 4.24])
+    // =========================================================================
+    addCurtains(3.85, 5.65, 0.0, 0.16, 0.62);
+    // Double Bed against new East Wall X=6.68 (1.92 × 2.08 m -> X:[4.60, 6.68], Z:[0.78, 2.70])
+    mb.shadowPad(4.54, 0.72, 6.68, 2.76);
+    mb.cushion(6.55, 0.0, 0.76, 6.68, 1.18, 2.72, 'sofaFab', 0.025);
+    mb.box(4.60, 0.06, 0.78, 6.55, 0.30, 2.70, 'sofaFab', { uScale: 1.3, aoBot: 0.74 });
+    for (let lx of [4.68, 6.46]) for (let lz of [0.85, 2.63]) mb.cyl(lx, 0, lz, 0.025, 0.028, 0.06, 10, 'oakDark');
+    mb.cushion(4.64, 0.30, 0.82, 6.55, 0.54, 2.66, 'bedLinen', 0.045);
+    mb.cushion(4.62, 0.34, 0.80, 5.58, 0.57, 2.68, 'bedThrow', 0.035);
+    mb.cushion(6.17, 0.53, 0.92, 6.53, 0.72, 1.70, 'bedLinen', 0.04);
+    mb.cushion(6.17, 0.53, 1.78, 6.53, 0.72, 2.56, 'bedLinen', 0.04);
+    mb.rotBox(6.09, 0.55, 1.32, 0.14, 0.30, 0.44, 0.16, 'pillowFab');
+    mb.rotBox(6.09, 0.55, 2.14, 0.14, 0.30, 0.44, -0.14, 'pillowFab');
+    for (let nz of [0.28, 2.74]) {
+      mb.shadowPad(6.22, nz - 0.02, 6.68, nz + 0.46);
+      mb.box(6.26, 0.14, nz, 6.68, 0.48, nz + 0.44, 'oakWood', { uScale: 0.9, aoBot: 0.75 });
+      mb.box(6.30, 0.0, nz + 0.04, 6.33, 0.14, nz + 0.07, 'blackMatte');
+      mb.box(6.30, 0.0, nz + 0.37, 6.33, 0.14, nz + 0.40, 'blackMatte');
+      mb.cyl(6.47, 0.48, nz + 0.22, 0.068, 0.048, 0.17, 14, 'ceramic');
+      mb.cyl(6.47, 0.63, nz + 0.22, 0.115, 0.09, 0.18, 16, 'lampShade');
+    }
+    // Wife's Vanity + Backlit LED Mirror + Bouclé Pouf on Left Wall near Window (X:[3.67, 4.11], Z:[0.28, 1.28])
+    mb.shadowPad(3.67, 0.26, 4.38, 1.30);
+    mb.box(3.67, 0.62, 0.28, 4.11, 0.76, 1.28, 'oakWood', { uScale: 0.85, aoBot: 0.74 });
+    mb.box(3.67, 0.76, 0.28, 4.12, 0.785, 1.28, 'marble', { uScale: 0.6 });
+    mb.box(4.112, 0.68, 0.48, 4.128, 0.70, 0.60, 'brass');
+    mb.box(4.112, 0.68, 0.96, 4.128, 0.70, 1.08, 'brass');
+    mb.discX(3.675, 1.36, 0.78, 0.35, 0.018, 28, 'warmGlow', 1);
+    mb.discX(3.695, 1.36, 0.78, 0.325, 0.014, 28, 'mirror', 1);
+    mb.cyl(4.20, 0.0, 0.78, 0.17, 0.17, 0.05, 18, 'brass');
+    mb.cyl(4.20, 0.05, 0.78, 0.20, 0.20, 0.39, 20, 'sofaFab');
+    // 55" Wall TV opposite bed
+    mb.box(3.67, 1.06, 1.44, 3.71, 1.76, 2.66, 'frameDark');
+    mb.box(3.708, 1.08, 1.46, 3.716, 1.74, 2.64, 'tvScreen');
+    // Illuminated Tinted-Glass Sliding Wardrobe along South-East Wall (1.90 × 0.62 m, X:[4.78, 6.68], Z:[3.62, 4.24])
+    mb.box(4.78, 0.0, 3.66, 6.68, 0.40, 4.23, 'oakWood', { uScale: 0.8, aoBot: 0.76 });
+    mb.box(4.78, 0.40, 3.64, 4.82, wardH, 4.23, 'oakDark');
+    mb.box(5.72, 0.40, 3.64, 5.75, wardH, 4.23, 'oakDark');
+    for (let sy of [0.88, 1.38, 1.88]) {
+      if (sy < wardH - 0.05) {
+        mb.box(4.82, sy, 3.68, 5.72, sy + 0.026, 4.22, 'oakWood');
+        mb.box(4.85, sy - 0.014, 4.16, 5.69, sy, 4.19, 'warmGlow');
+      }
+    }
+    mb.box(5.75, 1.78, 3.92, 6.66, 1.81, 3.95, 'brass'); // Hanging rail
+    mb.box(5.78, 0.45, 4.18, 6.64, 0.48, 4.21, 'warmGlow');
+    mb.box(4.92, 0.91, 3.76, 5.26, 1.09, 4.12, 'clothesC');
+    mb.box(5.32, 0.91, 3.76, 5.64, 1.07, 4.12, 'clothesB');
+    mb.box(4.96, 1.41, 3.76, 5.42, 1.60, 4.12, 'clothesA');
+    for (let gi = 0; gi < 8; gi++) {
+      const gx = 5.82 + gi * 0.10;
+      mb.box(gx, 0.92, 3.72, gx + 0.06, 1.76, 4.14, gi%3===0?'clothesA':(gi%3===1?'clothesB':'clothesC'));
+    }
+    // Slim black-framed tinted transparent sliding doors
+    mb.box(4.78, 0.0, 3.61, 6.68, 0.03, 3.65, 'frameDark');
+    mb.box(4.78, wardH - 0.04, 3.61, 6.68, wardH, 3.65, 'frameDark');
+    for (let [sx0, sx1, dz] of [[4.78, 5.74, 0.0], [5.48, 6.44, 0.026]]) {
+      mb.box(sx0, 0.03, 3.61 + dz, sx0 + 0.03, wardH - 0.04, 3.635 + dz, 'frameDark');
+      mb.box(sx1 - 0.03, 0.03, 3.61 + dz, sx1, wardH - 0.04, 3.635 + dz, 'frameDark');
+      mb.box(sx0 + 0.03, 0.04, 3.616 + dz, sx1 - 0.03, wardH - 0.05, 3.628 + dz, 'tintedGlass');
+    }
+
+    // =========================================================================
+    // ZONE 3: MULTI-FUNCTIONAL CABINET-LOUNGE / FUTURE KIDS ROOM (8.4 м²) + LOGGIA (3.25 м²)
+    // =========================================================================
+    addCurtains(7.00, 8.60, Z_CAB_0, 0.16, 0.72);
+    // A) Wide Home-Office Workstation along Left Wall near Bright Park Window (1.60 × 0.60 m, X:[6.80, 7.40], Z:[1.42, 3.02])
+    mb.shadowPad(6.80, 1.40, 7.46, 3.04);
+    mb.box(6.80, 0.71, 1.42, 7.40, 0.75, 3.02, 'oakWood', { uScale: 0.9 });
+    mb.box(6.80, 0.60, 1.44, 7.38, 0.71, 3.00, 'taupe', { uScale: 0.6, aoBot: 0.76 });
+    mb.box(7.34, 0.0, 1.45, 7.38, 0.71, 1.49, 'blackMatte');
+    mb.box(7.34, 0.0, 2.95, 7.38, 0.71, 2.99, 'blackMatte');
+    // Wide Monitor + Keyboard + Desk Lamp + Slim Floating Bookshelves
+    mb.box(6.92, 0.75, 2.20, 7.00, 0.77, 2.28, 'blackMatte'); // Monitor pedestal base
+    mb.box(6.94, 0.77, 2.225, 6.96, 0.90, 2.255, 'blackMatte'); // Monitor neck
+    mb.box(6.93, 0.86, 1.94, 6.97, 1.20, 2.54, 'frameDark'); // Wide display monitor
+    mb.box(6.968, 0.88, 1.96, 6.976, 1.18, 2.52, 'tvScreen');
+    mb.box(7.10, 0.75, 2.04, 7.23, 0.765, 2.44, 'frameDark'); // Keyboard
+    mb.cyl(6.98, 0.75, 1.62, 0.07, 0.07, 0.02, 14, 'blackMatte');
+    mb.cyl(6.96, 0.77, 1.62, 0.011, 0.010, 0.34, 8, 'brass');
+    mb.cyl(7.00, 1.06, 1.62, 0.085, 0.048, 0.08, 14, 'lampShade');
+    mb.box(6.80, 1.48, 1.60, 7.00, 1.515, 2.86, 'oakWood', { uScale: 0.8 });
+    mb.box(6.80, 1.84, 1.60, 7.00, 1.875, 2.86, 'oakWood', { uScale: 0.8 });
+    mb.box(6.83, 1.515, 1.70, 6.98, 1.72, 1.98, 'clothesA');
+    mb.box(6.83, 1.875, 2.30, 6.98, 2.06, 2.58, 'taupe');
+    // Ergonomic Chair
+    mb.shadowPad(7.38, 1.96, 7.88, 2.48);
+    mb.cyl(7.62, 0.0, 2.22, 0.22, 0.04, 0.06, 10, 'blackMatte');
+    mb.cyl(7.62, 0.06, 2.22, 0.025, 0.025, 0.38, 10, 'blackMatte');
+    mb.rotBox(7.62, 0.43, 2.22, 0.46, 0.065, 0.46, 0.18, 'chairFab');
+    mb.rotBox(7.82, 0.48, 2.26, 0.065, 0.38, 0.44, 0.18, 'chairFab');
+
+    // B) Stylish Fold-Out Sofa-Bed along Right Wall (2.04 × 0.94 m, X:[8.70, 9.64], Z:[1.48, 3.52] — easily swaps to crib/kids bed!)
+    mb.shadowPad(8.64, 1.45, 9.64, 3.55);
+    mb.box(8.72, 0.0, 1.50, 9.62, 0.07, 3.50, 'oakDark');
+    mb.box(8.70, 0.07, 1.48, 9.64, 0.24, 3.52, 'sofaCab', { uScale: 1.4, aoBot: 0.72 });
+    mb.cushion(9.38, 0.24, 1.48, 9.64, 0.78, 3.52, 'sofaCab', 0.03); // Backrest along right wall
+    mb.cushion(8.70, 0.24, 1.48, 9.64, 0.60, 1.68, 'sofaCab', 0.025);
+    mb.cushion(8.70, 0.24, 3.32, 9.64, 0.60, 3.52, 'sofaCab', 0.025);
+    mb.cushion(8.70, 0.24, 1.68, 9.38, 0.43, 2.50, 'sofaCab', 0.035);
+    mb.cushion(8.70, 0.24, 2.52, 9.38, 0.43, 3.32, 'sofaCab', 0.035);
+    mb.cushion(9.18, 0.43, 1.70, 9.38, 0.80, 2.49, 'sofaCab', 0.035);
+    mb.cushion(9.18, 0.43, 2.53, 9.38, 0.80, 3.30, 'sofaCab', 0.035);
+    mb.rotBox(9.08, 0.44, 1.92, 0.13, 0.34, 0.36, -0.25, 'pillowFab');
+    mb.rotBox(9.08, 0.44, 3.06, 0.13, 0.34, 0.36, 0.25, 'bedLinen');
+
+    // C) Built-in Storage Wardrobe behind Door (1.49 × 0.56 m, X:[8.15, 9.64], Z:[3.66, 4.23])
+    mb.box(8.15, 0.0, 3.68, 9.64, 0.07, 4.23, 'oakDark');
+    mb.box(8.15, 0.07, 3.66, 9.64, wardH, 4.23, 'taupe', { uScale: 0.45, aoBot: 0.78 });
+    for (let i = 1; i < 3; i++) {
+      const gx = 8.15 + (1.49 / 3) * i;
+      mb.box(gx - 0.005, 0.08, 3.652, gx + 0.005, wardH - 0.01, 3.662, 'frameDark');
+    }
+    for (let hx of [8.60, 8.68, 9.20]) mb.box(hx, 0.85, 3.642, hx + 0.014, 1.45, 3.66, 'blackMatte');
+
+    // D) PRIVATE PANORAMIC PARK LOGGIA (2.85 × 1.14 m) — 2 Lounge Armchairs + Coffee Table!
+    const addLoungeChair = (cx, cz, yaw) => {
+      mb.shadowPad(cx - 0.35, cz - 0.34, cx + 0.35, cz + 0.34);
+      const co = Math.cos(yaw), si = Math.sin(yaw);
+      for (let lx of [-0.24, 0.24]) for (let lz of [-0.22, 0.22]) mb.cyl(cx + lx*co + lz*si, 0, cz - lx*si + lz*co, 0.018, 0.022, 0.22, 8, 'oakDark');
+      mb.rotBox(cx, 0.22, cz, 0.62, 0.19, 0.60, yaw, 'sofaFab');
+      mb.rotBox(cx + 0.21*si, 0.41, cz + 0.21*co, 0.62, 0.38, 0.14, yaw, 'sofaFab');
+      mb.rotBox(cx - 0.26*co, 0.41, cz + 0.26*si, 0.10, 0.20, 0.56, yaw, 'sofaFab');
+      mb.rotBox(cx + 0.26*co, 0.41, cz - 0.26*si, 0.10, 0.20, 0.56, yaw, 'sofaFab');
+      mb.rotBox(cx + 0.10*si, 0.42, cz + 0.10*co, 0.32, 0.24, 0.10, yaw, 'pillowFab');
+    };
+    addLoungeChair(7.38, 0.68, -0.22);
+    addLoungeChair(9.06, 0.68,  0.22);
+    mb.shadowPad(7.96, 0.30, 8.48, 0.82);
+    mb.cyl(8.22, 0.0, 0.56, 0.14, 0.04, 0.03, 14, 'blackMatte');
+    mb.cyl(8.22, 0.03, 0.56, 0.025, 0.025, 0.47, 12, 'blackMatte');
+    mb.cyl(8.22, 0.50, 0.56, 0.23, 0.23, 0.025, 22, 'oakWood');
+
+    // =========================================================================
+    // ZONE 4: EXPANDED 5.0 м² LUXURY SPA BATHROOM (Clean-Hall Entry at Z:[4.46, 5.26]!)
+    // =========================================================================
+    // Floating Oak Vanity (0.95 m) + Basin + Glowing Round LED Mirror straight opposite door (X:[9.15, 9.64], Z:[4.44, 5.39])
+    mb.shadowPad(9.12, 4.42, 9.64, 5.41);
+    mb.box(9.16, 0.50, 4.44, 9.64, 0.84, 5.39, 'oakWood', { uScale: 0.8, aoBot: 0.72 });
+    mb.box(9.15, 0.84, 4.43, 9.64, 0.87, 5.40, 'marble');
+    mb.box(9.22, 0.87, 4.66, 9.54, 0.99, 5.18, 'ceramic');
+    mb.box(9.26, 0.96, 4.70, 9.50, 0.995, 5.14, 'taupe');
+    mb.cyl(9.58, 0.87, 4.92, 0.016, 0.015, 0.19, 10, 'blackMatte');
+    mb.box(9.44, 1.04, 4.905, 9.58, 1.06, 4.935, 'blackMatte');
+    mb.discX(9.635, 1.52, 4.92, 0.39, 0.018, 28, 'warmGlow', -1);
+    mb.discX(9.615, 1.52, 4.92, 0.365, 0.014, 28, 'mirror', -1);
+    // Wall-Hung Toilet on East Wall (Z:[5.54, 6.12]) with backlit recessed niche above!
+    mb.box(9.46, 0.0, 5.48, 9.64, 1.18, 6.18, 'bathWall', { uScale: 0.9 });
+    mb.box(9.44, 0.96, 5.73, 9.465, 1.09, 5.93, 'blackMatte');
+    mb.box(9.18, 0.14, 5.66, 9.46, 0.41, 6.00, 'ceramic');
+    mb.cyl(9.20, 0.14, 5.83, 0.165, 0.17, 0.27, 16, 'ceramic');
+    mb.cyl(9.22, 0.41, 5.83, 0.16, 0.16, 0.022, 16, 'ceramic');
+    mb.box(9.60, 1.48, 5.56, 9.63, 1.50, 6.10, 'warmGlow'); // Warm backlit spa shelf glow!
+    mb.box(9.48, 1.45, 5.52, 9.64, 1.48, 6.14, 'oakWood');
+    // Matte-Black Heated Towel Rail on West Wall (X=7.84, Z:[5.48, 5.96])
+    mb.box(7.84, 0.95, 5.48, 7.88, 1.90, 5.505, 'blackMatte');
+    mb.box(7.84, 0.95, 5.96, 7.88, 1.90, 5.985, 'blackMatte');
+    for (let ty = 1.05; ty <= 1.85; ty += 0.16) mb.box(7.86, ty, 5.48, 7.885, ty + 0.022, 5.98, 'blackMatte');
+    // Open Built-in White Bathtub along Deep South Wall (1.79 × 0.76 m, NO glass partition!)
+    mb.box(7.84, 0.0, 6.27, 9.63, 0.53, 6.35, 'bathWall', { uScale: 0.9, aoBot: 0.75 });
+    mb.box(7.84, 0.53, 6.27, 9.63, 0.57, 6.36, 'ceramic');
+    mb.box(7.84, 0.53, 6.94, 9.63, 0.57, 7.03, 'ceramic');
+    mb.box(7.84, 0.0, 6.36, 7.96, 0.57, 6.94, 'ceramic');
+    mb.box(9.51, 0.0, 6.36, 9.63, 0.57, 6.94, 'ceramic');
+    mb.box(7.96, 0.0, 6.36, 9.51, 0.14, 6.94, 'ceramic', { aoTop: 0.85 });
+    mb.box(7.96, 0.14, 6.35, 9.51, 0.53, 6.37, 'ceramic', { aoBot: 0.78 });
+    mb.box(7.96, 0.14, 6.93, 9.51, 0.53, 6.95, 'ceramic', { aoBot: 0.78 });
+    mb.cyl(9.58, 0.85, 6.65, 0.014, 0.014, 1.25, 10, 'blackMatte');
+    mb.box(9.28, 2.08, 6.635, 9.59, 2.105, 6.665, 'blackMatte');
+    mb.cyl(9.30, 2.04, 6.65, 0.11, 0.11, 0.025, 16, 'blackMatte');
+
+    // =========================================================================
+    // ZONE 5: DEDICATED WALK-IN LAUNDRY & WARDROBE ROOM (2.83 м², X:[3.67, 5.58], Z:[5.56, 7.04])
+    // =========================================================================
+    const penH = Math.min(wardH, 2.24);
+    // Stacked Washer + Dryer Tower right against Riser Wall (X:[3.69, 4.35], Z:[6.38, 7.03], FACING NORTH -Z with 82 cm front clearance!)
+    mb.box(3.69, 0.0, 6.38, 3.73, penH, 7.03, 'oakWood', { uScale: 0.7 });
+    mb.box(4.31, 0.0, 6.38, 4.35, penH, 7.03, 'oakWood', { uScale: 0.7 });
+    mb.box(3.69, 1.78, 6.38, 4.35, penH, 7.03, 'taupe', { uScale: 0.5 });
+    mb.box(3.73, 0.88, 6.38, 4.31, 0.92, 7.03, 'oakDark');
+    // Lower Washing Machine (facing -Z)
+    mb.box(3.73, 0.02, 6.40, 4.31, 0.87, 7.01, 'appliance', { aoBot: 0.75 });
+    mb.box(3.74, 0.75, 6.388, 4.30, 0.86, 6.404, 'frameDark');
+    mb.discZ(4.02, 0.45, 6.40, 0.20, 0.02, 20, 'frameDark', -1);
+    mb.discZ(4.02, 0.45, 6.378, 0.145, 0.01, 20, 'tvScreen', -1);
+    // Upper Dryer Machine (facing -Z)
+    mb.box(3.73, 0.92, 6.40, 4.31, 1.77, 7.01, 'appliance', { aoBot: 0.80 });
+    mb.box(3.74, 1.65, 6.388, 4.30, 1.76, 6.404, 'frameDark');
+    mb.discZ(4.02, 1.35, 6.40, 0.20, 0.02, 20, 'frameDark', -1);
+    mb.discZ(4.02, 1.35, 6.378, 0.145, 0.01, 20, 'tvScreen', -1);
+    // Walk-in Linen & Utility Shelving next to tower (X:[4.36, 5.04], Z:[6.58, 7.03]) + Full-Length Coat Rail along East Wall (X:[5.06, 5.57], Z:[5.58, 7.03])
+    mb.box(4.36, 0.0, 6.58, 5.04, 0.42, 7.02, 'oakWood', { uScale: 0.8 });
+    mb.box(5.04, 0.0, 6.58, 5.07, Math.min(wardH, 2.24), 7.02, 'oakDark');
+    mb.box(5.07, 0.0, 5.60, 5.56, 0.42, 7.02, 'oakWood', { uScale: 0.8 });
+    for (let sy of [0.92, 1.44, 1.96]) {
+      if (sy < wardH - 0.05) {
+        mb.box(4.36, sy, 6.60, 5.04, sy + 0.028, 7.02, 'oakWood');
+        mb.box(4.39, sy - 0.014, 6.96, 5.01, sy, 6.99, 'warmGlow');
+      }
+    }
+    mb.box(4.42, 0.95, 6.66, 4.96, 1.15, 6.94, 'clothesC');
+    mb.box(4.44, 1.47, 6.66, 4.94, 1.66, 6.94, 'clothesB');
+    // Seasonal Coat Hanging Rail along East Wall (1.36 m long!)
+    mb.box(5.30, 1.78, 5.64, 5.33, 1.81, 6.98, 'brass');
+    mb.box(5.08, 1.98, 5.60, 5.56, 2.01, 7.02, 'oakWood');
+    for (let gi = 0; gi < 9; gi++) {
+      const gz = 5.68 + gi * 0.13;
+      mb.box(5.12, 0.86, gz, 5.52, 1.76, gz + 0.072, gi%3===0?'clothesA':(gi%3===1?'clothesB':'clothesC'));
+    }
+
+    // =========================================================================
+    // ZONE 6: 100% ISOLATED DEAD-END DIRTY ENTRY ZONE (2.96 м², X:[5.70, 7.70], Z:[5.56, 7.04])
+    // =========================================================================
+    // Dark textured architectural doormat right inside Entrance Door (X:[6.52, 7.42], Z:[6.48, 7.02])
+    mb.box(6.52, 0.003, 6.46, 7.42, 0.014, 7.01, 'doormat');
+    // Upholstered Bouclé Pouf + Vertical Oak Slats Coat Panel directly left of Entrance Door (X:[5.72, 6.42], Z:[6.48, 7.02])
+    mb.shadowPad(5.70, 6.44, 6.44, 7.02);
+    mb.box(5.73, 0.0, 6.50, 6.41, 0.08, 7.01, 'oakDark');
+    mb.cushion(5.72, 0.08, 6.48, 6.42, 0.45, 7.02, 'sofaFab', 0.035);
+    for (let sx = 5.74; sx <= 6.38; sx += 0.072) mb.box(sx, 0.46, 6.99, sx + 0.036, Math.min(wardH, 2.22), 7.03, 'oakWood', { uScale: 0.8 });
+    for (let hx of [5.88, 6.08, 6.28]) mb.cyl(hx, 1.56, 6.97, 0.015, 0.015, 0.03, 8, 'blackMatte');
+    // Slim Shoe Cabinet & Key Console along Left Wall of Dirty Entry (X:[5.71, 6.08], Z:[5.62, 6.42])
+    mb.box(5.71, 0.0, 5.62, 6.08, 0.92, 6.42, 'oakWood', { uScale: 0.8, aoBot: 0.76 });
+    mb.box(5.71, 0.92, 5.62, 6.09, 0.945, 6.42, 'marble');
+    // Full-Height Brass-Framed Mirror on SOLID Bathroom Wall right of Entrance (X=7.67, Z:[5.82, 6.62])
+    mb.box(7.67, 0.18, 5.80, 7.70, Math.min(H - 0.12, 2.18), 6.64, 'brass');
+    mb.box(7.658, 0.20, 5.82, 7.672, Math.min(H - 0.14, 2.16), 6.62, 'mirror');
+    mb.box(7.66, 1.38, 5.66, 7.70, 1.88, 5.70, 'warmGlow'); // Warm entry sconce
+
+    if (fullMode) {
+      mb.box(1.75, 2.95, 1.10, 1.81, 2.99, 3.80, 'frameDark', { group: 'ceiling' });
+      mb.cyl(1.04, 2.18, 4.68, 0.006, 0.006, 0.82, 8, 'blackMatte', { group: 'ceiling' });
+      mb.box(0.66, 2.12, 4.64, 1.42, 2.18, 4.72, 'lampShade', { group: 'ceiling' });
+    }
+
+    return mb.buildGPU();
+  }
+
+  const MESH_CUT = buildApartment(H_CUT);
+  const MESH_FULL = buildApartment(H_FULL);
+
+  // =========================================================================
+  // 7. LIGHTING & 8 WARM INTERIOR ARCHITECTURAL LIGHTS
+  // =========================================================================
+  const LIGHT_MODES = [
+    { id: 'day',     label: 'День',  bg: [0.16, 0.165, 0.175], sunDir: [-0.42, 0.76, -0.48], sunColor: [2.35, 2.25, 2.08], skyColor: [0.56, 0.61, 0.68], groundColor: [0.33, 0.28, 0.23], exposure: 0.96, ptScale: 0.40 },
+    { id: 'sunset',  label: 'Закат', bg: [0.14, 0.125, 0.12],  sunDir: [-0.68, 0.42, -0.58], sunColor: [2.75, 1.72, 1.05], skyColor: [0.42, 0.40, 0.48], groundColor: [0.32, 0.24, 0.18], exposure: 1.02, ptScale: 1.15 },
+    { id: 'evening', label: 'Вечер', bg: [0.06, 0.068, 0.09],  sunDir: [-0.35, 0.65, -0.65], sunColor: [0.22, 0.30, 0.48], skyColor: [0.17, 0.21, 0.30], groundColor: [0.13, 0.11, 0.09], exposure: 1.15, ptScale: 2.35 }
+  ];
+
+  const PT_LIGHTS_POS = new Float32Array([
+    1.78, 2.35, 2.45,  // 0: Living lounge ceiling glow
+    2.10, 1.50, 6.45,  // 1: Kitchen under-cabinet LED & dining glow
+    6.45, 0.92, 0.50,  // 2: Master Bedroom north lamp
+    5.65, 1.45, 3.88,  // 3: Master Bedroom glass wardrobe LED glow
+    8.10, 1.85, 2.45,  // 4: Cabinet-Lounge warm glow
+    9.32, 1.55, 4.92,  // 5: Spa Bathroom East-wall LED mirror glow
+    4.75, 1.75, 6.35,  // 6: Laundry & Wardrobe warm glow
+    6.75, 1.95, 5.75   // 7: Clean Hall & Entry sconce glow
+  ]);
+  const PT_LIGHTS_BASE = [
+    [1.65, 1.28, 0.84], [1.85, 1.38, 0.84], [1.45, 1.00, 0.54], [1.85, 1.35, 0.78],
+    [1.55, 1.20, 0.76], [1.65, 1.30, 0.90], [1.55, 1.20, 0.78], [1.50, 1.15, 0.74]
+  ];
+  const PT_LIGHTS_RAD = new Float32Array([5.0, 4.6, 3.0, 3.2, 4.2, 3.5, 3.4, 4.0]);
+
+  // =========================================================================
+  // 8. CAMERA PRESETS & TOUCH CONTROLS
+  // =========================================================================
+  const CAM_PRESETS = {
+    overview: { target: [CX, 0.55, CZ + 0.15], yaw: 0.0,   pitch: 0.88, dist: 12.6, room: null, span: 6.15 },
+    top:      { target: [CX, 0.15, CZ],        yaw: 0.0,   pitch: 1.52, dist: 13.8, room: null, span: 6.15 },
+    living:   { target: [1.78, 0.55, 3.72],    yaw: 2.84,  pitch: 0.84, dist: 7.7,  room: 'living', span: 2.9 },
+    bedroom:  { target: [5.15, 0.62, 2.20],    yaw: -0.32, pitch: 0.90, dist: 5.4,  room: 'bedroom', span: 2.2 },
+    cabinet:  { target: [8.20, 0.62, 2.32],    yaw: -0.38, pitch: 0.86, dist: 5.3,  room: 'cabinet', span: 2.15 },
+    bathroom: { target: [8.74, 0.55, 5.68],    yaw: -1.15, pitch: 1.20, dist: 4.3,  room: 'bathroom', span: 1.9 },
+    laundry:  { target: [4.62, 0.65, 6.32],    yaw: 3.04,  pitch: 0.96, dist: 3.7,  room: 'laundry', span: 1.8 },
+    entry:    { target: [6.65, 0.52, 5.85],    yaw: 2.86,  pitch: 1.16, dist: 4.5,  room: 'entry', span: 2.1 }
+  };
+
+  function computeFitDist(p) {
+    const aspect = Math.max(0.35, window.innerWidth / Math.max(1, window.innerHeight));
+    const fovY = (window.innerHeight > window.innerWidth) ? 0.92 : 0.66;
+    return Math.max(p.dist, p.span / Math.max(0.14, Math.tan(fovY * 0.5) * aspect));
+  }
+
+  const initDist = computeFitDist(CAM_PRESETS.overview);
+  let state = {
+    fullWalls: false, lightIdx: 0, showDims: true, activeCam: 'overview',
+    target: [...CAM_PRESETS.overview.target], yaw: 0, pitch: CAM_PRESETS.overview.pitch, dist: initDist,
+    dTarget: [...CAM_PRESETS.overview.target], dYaw: 0, dPitch: CAM_PRESETS.overview.pitch, dDist: initDist
+  };
+
+  function selectCamera(name) {
+    const p = CAM_PRESETS[name]; if (!p) return;
+    state.activeCam = name; state.dTarget = [...p.target];
+    state.dYaw = state.yaw + (((p.yaw - state.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    state.dPitch = p.pitch; state.dDist = computeFitDist(p);
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === name));
+    const card = document.getElementById('roomCard');
+    if (p.room && ROOMS[p.room]) {
+      const r = ROOMS[p.room];
+      document.getElementById('rcName').textContent = r.name;
+      document.getElementById('rcArea').textContent = r.area;
+      document.getElementById('rcDims').textContent = r.dims;
+      document.getElementById('rcFurn').textContent = r.furn;
+      card.classList.remove('hidden-card');
+    } else card.classList.add('hidden-card');
+  }
+
+  let rafPending = false;
+  function scheduleRender() { if (!rafPending) { rafPending = true; requestAnimationFrame(frame); } }
+  window.addEventListener('resize', scheduleRender);
+
+  const pointers = new Map();
+  let lastPinchDist = 0, lastMid = null, lastTapTime = 0, hintHidden = false;
+  function hideHint() { if (!hintHidden) { hintHidden = true; document.getElementById('hintToast').classList.add('fade'); } }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    hideHint(); canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      lastMid = { x: (a.x + b.x)*0.5, y: (a.y + b.y)*0.5 };
+    }
+    if (pointers.size === 1 && e.button === 0) {
+      const now = performance.now();
+      if (now - lastTapTime < 280) { selectCamera('overview'); lastTapTime = 0; } else lastTapTime = now;
+    }
+    scheduleRender();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId); if (!prev) return;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    prev.x = e.clientX; prev.y = e.clientY;
+    if (pointers.size === 1) {
+      if (prev.btn === 2 || e.shiftKey) panCamera(dx, dy);
+      else { state.dYaw -= dx * 0.0072; state.dPitch = Math.max(0.14, Math.min(1.54, state.dPitch + dy * 0.0068)); }
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x)*0.5, y: (a.y + b.y)*0.5 };
+      if (lastPinchDist > 0) state.dDist = Math.max(2.2, Math.min(34.0, state.dDist * (lastPinchDist / Math.max(dist, 10))));
+      if (lastMid) panCamera(mid.x - lastMid.x, mid.y - lastMid.y);
+      lastPinchDist = dist; lastMid = mid;
+    }
+    scheduleRender();
+  });
+  const endPointer = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) { lastPinchDist = 0; lastMid = null; } };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault(); hideHint();
+    state.dDist = Math.max(2.2, Math.min(34.0, state.dDist * Math.exp(e.deltaY * 0.0011)));
+    scheduleRender();
+  }, { passive: false });
+
+  function panCamera(dx, dy) {
+    const speed = state.dDist * 0.00145, sy = Math.sin(state.yaw), cy = Math.cos(state.yaw);
+    state.dTarget[0] = Math.max(-0.5, Math.min(10.2, state.dTarget[0] - (dx*cy + dy*sy)*speed));
+    state.dTarget[2] = Math.max(-0.5, Math.min(7.6,  state.dTarget[2] - (-dx*sy + dy*cy)*speed));
+  }
+
+  document.getElementById('camStrip').addEventListener('click', (e) => { const b = e.target.closest('.cam-btn'); if (b) { selectCamera(b.dataset.cam); scheduleRender(); } });
+  const btnWalls = document.getElementById('btnWalls');
+  btnWalls.addEventListener('click', () => { state.fullWalls = !state.fullWalls; btnWalls.classList.toggle('active', state.fullWalls); document.getElementById('wallsLabel').textContent = state.fullWalls ? 'Стены 3.0м' : 'Срез 2.4м'; scheduleRender(); });
+  const btnLight = document.getElementById('btnLight');
+  btnLight.addEventListener('click', () => { state.lightIdx = (state.lightIdx + 1) % LIGHT_MODES.length; document.getElementById('lightLabel').textContent = LIGHT_MODES[state.lightIdx].label; btnLight.classList.toggle('active', state.lightIdx !== 0); scheduleRender(); });
+  const btnDims = document.getElementById('btnDims');
+  btnDims.addEventListener('click', () => { state.showDims = !state.showDims; btnDims.classList.toggle('active', state.showDims); scheduleRender(); });
+  const specsModal = document.getElementById('specsModal');
+  document.getElementById('brandBtn').addEventListener('click', () => specsModal.classList.toggle('closed'));
+  canvas.addEventListener('pointerdown', () => specsModal.classList.add('closed'));
+
+  // =========================================================================
+  // 9. ARCHITECTURAL 2D RETINA OVERLAY (Highlighting Clean Hall vs. Isolated Dirty Entry!)
+  // =========================================================================
+  const DIM_LINES = [
+    { a: [0.0, 2.40, -0.82], b: [X_W0, 2.40, -0.82], label: '3.55 м' },
+    { a: [X_B1_0, 2.40, -0.82], b: [X_B1_1, 2.40, -0.82], label: '3.01 м' },
+    { a: [X_B2_0, 2.40, -0.82], b: [X_MAX, 2.40, -0.82], label: '2.85 м' },
+    { a: [-0.82, 2.40, 0.0], b: [-0.82, 2.40, D_TOTAL], label: '7.04 м' },
+    { a: [X_MAX + 0.82, 2.40, 0.0], b: [X_MAX + 0.82, 2.40, L_LOG], label: '1.14 м' },
+    { a: [X_MAX + 0.82, 2.40, Z_CAB_0], b: [X_MAX + 0.82, 2.40, Z_TOP_R], label: '2.98 м' },
+    { a: [X_MAX + 0.82, 2.40, Z_HALL_0], b: [X_MAX + 0.82, 2.40, D_TOTAL], label: '2.68 м' },
+    { a: [0.0, 0.02, D_TOTAL + 0.92], b: [X_MAX, 0.02, D_TOTAL + 0.92], label: '9.65 м (внутр.)' }
+  ];
+
+  const ROOM_PINS = [
+    { pos: [1.78, 0.70, 3.65], title: 'Кухня-гостиная', sub: '25.0 м²' },
+    { pos: [5.18, 0.70, 2.05], title: 'Мастер-спальня', sub: '12.8 м²' },
+    { pos: [8.22, 0.70, 2.65], title: 'Кабинет-лаунж',  sub: '8.4 м²'  },
+    { pos: [8.22, 0.65, 0.58], title: 'Лоджия',         sub: '3.25 м²' },
+    { pos: [5.48, 0.95, 4.90], title: 'Чистый холл',    sub: '4.3 м²', clean: true },
+    { pos: [4.62, 1.35, 6.22], title: 'Постирочная',    sub: '2.8 м²'  },
+    { pos: [6.72, 1.15, 6.22], title: 'Грязная зона',   sub: '3.0 м² (тупик)', dirty: true },
+    { pos: [8.74, 1.10, 5.72], title: 'Ванная-СПА',     sub: '5.0 м²'  }
+  ];
+
+  const FURN_TAGS = [
+    { room: 'living',   pos: [1.05, 0.88, 2.30], text: 'Диван 3.00×1.82 м' },
+    { room: 'living',   pos: [3.30, 1.40, 2.48], text: 'ТВ 65″ · Консоль 2.50 м' },
+    { room: 'living',   pos: [1.04, 0.92, 4.68], text: 'Стол 1.44×0.84 м (4 чел.)' },
+    { room: 'living',   pos: [3.08, 1.15, 6.65], text: 'Мойка у доп. стояка' },
+    { room: 'bedroom',  pos: [3.95, 1.02, 0.78], text: 'Трюмо 1.00×0.44 м' },
+    { room: 'bedroom',  pos: [5.60, 0.88, 1.74], text: 'Кровать 1.92×2.08 м' },
+    { room: 'bedroom',  pos: [5.72, 1.45, 3.88], text: 'Стекл. шкаф-купе 1.90 м' },
+    { room: 'cabinet',  pos: [7.12, 0.98, 2.22], text: 'Рабочий стол 1.60×0.60 м' },
+    { room: 'cabinet',  pos: [9.15, 0.85, 2.50], text: 'Диван-кровать 2.04 м' },
+    { room: 'cabinet',  pos: [8.90, 1.35, 3.68], text: 'Шкаф 1.49×0.56 м' },
+    { room: 'bathroom', pos: [9.35, 1.08, 4.92], text: 'Раковина 0.95 м (чистый вход)' },
+    { room: 'bathroom', pos: [9.32, 0.70, 5.83], text: 'Инсталляция + ниша' },
+    { room: 'bathroom', pos: [8.74, 0.65, 6.65], text: 'Ванна 1.79×0.76 м' },
+    { room: 'laundry',  pos: [4.02, 1.55, 6.52], text: 'Колонна: стир. + суш.' },
+    { room: 'laundry',  pos: [5.28, 1.40, 6.30], text: 'Гардеробная система' },
+    { room: 'entry',    pos: [6.08, 0.72, 6.76], text: 'Пуфик + рейки у двери' },
+    { room: 'entry',    pos: [6.96, 0.25, 6.72], text: 'Тупиковая грязная зона' },
+    { room: 'entry',    pos: [6.96, 0.40, 4.90], text: 'Чистый холл (вход в ванную →)' }
+  ];
+
+  function drawHUD(vpMat, cssW, cssH, dpr) {
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hudCtx.clearRect(0, 0, cssW, cssH);
+    if (!state.showDims) return;
+
+    const isEvening = state.lightIdx === 2;
+    const lineCol = isEvening ? 'rgba(235, 210, 175, 0.62)' : 'rgba(52, 48, 44, 0.52)';
+    const pillBg = isEvening ? 'rgba(18, 20, 26, 0.84)' : 'rgba(22, 23, 27, 0.80)';
+    const accent = '#e6c59c';
+
+    if (state.dist > 8.5) {
+      hudCtx.lineWidth = 1.25;
+      hudCtx.font = '500 11px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+      hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+      for (const d of DIM_LINES) {
+        const pa = M4.project(vpMat, d.a[0], d.a[1], d.a[2], cssW, cssH);
+        const pb = M4.project(vpMat, d.b[0], d.b[1], d.b[2], cssW, cssH);
+        if (!pa || !pb || Math.hypot(pb.x - pa.x, pb.y - pa.y) < 24) continue;
+        hudCtx.strokeStyle = lineCol;
+        hudCtx.beginPath(); hudCtx.moveTo(pa.x, pa.y); hudCtx.lineTo(pb.x, pb.y); hudCtx.stroke();
+        const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) + Math.PI * 0.5;
+        const tx = Math.cos(ang) * 4.5, ty = Math.sin(ang) * 4.5;
+        hudCtx.beginPath();
+        hudCtx.moveTo(pa.x - tx, pa.y - ty); hudCtx.lineTo(pa.x + tx, pa.y + ty);
+        hudCtx.moveTo(pb.x - tx, pb.y - ty); hudCtx.lineTo(pb.x + tx, pb.y + ty);
+        hudCtx.stroke();
+        const mx = (pa.x + pb.x) * 0.5, my = (pa.y + pb.y) * 0.5;
+        if (mx < 22 || mx > cssW - 22 || my < 52 || my > cssH - 72) continue;
+        const tw = hudCtx.measureText(d.label).width + 10;
+        hudCtx.fillStyle = pillBg; roundRect(hudCtx, mx - tw*0.5, my - 9, tw, 18, 6); hudCtx.fill();
+        hudCtx.fillStyle = '#f5f1ea'; hudCtx.fillText(d.label, mx, my + 0.5);
+      }
+    }
+
+    if (state.dist > 8.2) {
+      const compact = cssW < 500;
+      for (const p of ROOM_PINS) {
+        const s = M4.project(vpMat, p.pos[0], p.pos[1], p.pos[2], cssW, cssH);
+        if (!s || s.x < 28 || s.x > cssW - 28 || s.y < 58 || s.y > cssH - 78) continue;
+        hudCtx.font = compact ? '600 9px -apple-system, BlinkMacSystemFont, sans-serif' : '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+        const w1 = hudCtx.measureText(p.title).width;
+        hudCtx.font = compact ? '600 8.5px -apple-system, BlinkMacSystemFont, sans-serif' : '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+        const w2 = hudCtx.measureText(p.sub).width;
+        const bw = Math.max(w1, w2) + (compact ? 10 : 16), bh = compact ? 25 : 31;
+        hudCtx.fillStyle = pillBg;
+        hudCtx.strokeStyle = p.clean ? 'rgba(143,209,166,0.55)' : (p.dirty ? 'rgba(235,168,125,0.55)' : 'rgba(255,255,255,0.16)');
+        hudCtx.lineWidth = 1.1;
+        roundRect(hudCtx, s.x - bw*0.5, s.y - bh*0.5, bw, bh, 8); hudCtx.fill(); hudCtx.stroke();
+        hudCtx.font = compact ? '600 9px -apple-system, BlinkMacSystemFont, sans-serif' : '600 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        hudCtx.fillStyle = '#f8f5ef'; hudCtx.fillText(p.title, s.x, s.y - (compact ? 4.2 : 5.2));
+        hudCtx.font = compact ? '600 8.5px -apple-system, BlinkMacSystemFont, sans-serif' : '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+        hudCtx.fillStyle = p.clean ? '#8fd1a6' : (p.dirty ? '#f0b68c' : accent);
+        hudCtx.fillText(p.sub, s.x, s.y + (compact ? 6.2 : 7.2));
+      }
+    } else {
+      hudCtx.font = '500 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+      const activeRoom = CAM_PRESETS[state.activeCam]?.room;
+      for (const ft of FURN_TAGS) {
+        if (activeRoom && ft.room !== activeRoom) continue;
+        if (!activeRoom && Math.hypot(ft.pos[0] - state.target[0], ft.pos[2] - state.target[2]) > 2.8) continue;
+        const s = M4.project(vpMat, ft.pos[0], ft.pos[1], ft.pos[2], cssW, cssH);
+        if (!s || s.x < 35 || s.x > cssW - 35 || s.y < 65 || s.y > cssH - 110) continue;
+        const tw = hudCtx.measureText(ft.text).width + 16;
+        hudCtx.fillStyle = pillBg; hudCtx.strokeStyle = 'rgba(230,197,156,0.42)'; hudCtx.lineWidth = 1;
+        roundRect(hudCtx, s.x - tw*0.5, s.y - 11, tw, 22, 8); hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#f6e2c4'; hudCtx.fillText(ft.text, s.x, s.y + 0.5);
+      }
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+
+  // =========================================================================
+  // 10. RENDER LOOP
+  // =========================================================================
+  const projMat = M4.create(), viewMat = M4.create(), vpMat = M4.create();
+  const lightProj = M4.create(), lightView = M4.create(), lightVP = M4.create();
+  const ptColBuf = new Float32Array(24);
+  let lastShadowKey = '';
+
+  function renderShadowMap(batches, sunDir) {
+    const len = Math.hypot(sunDir[0], sunDir[1], sunDir[2]);
+    M4.lookAt(lightView, [CX + sunDir[0]/len*16, 1.2 + sunDir[1]/len*16, CZ + sunDir[2]/len*16], [CX, 1.0, CZ], [0, 1, 0]);
+    M4.ortho(lightProj, -8.5, 8.5, -7.8, 7.8, 2.0, 34.0);
+    M4.multiply(lightVP, lightProj, lightView);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.colorMask(false, false, false, false);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.8, 2.5);
+    gl.useProgram(shadowProg); gl.uniformMatrix4fv(U_SH.lightVP, false, lightVP);
+    for (const b of batches) {
+      if (b.mat.alpha < 0.98 || b.group === 'ceiling') continue;
+      gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.count);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; hudCanvas.width = pw; hudCanvas.height = ph; }
+    return { w, h, pw, ph, dpr };
+  }
+
+  function frame() {
+    rafPending = false;
+    const { w, h, pw, ph, dpr } = resize();
+    const k = 0.14;
+    state.yaw += (state.dYaw - state.yaw) * k;
+    state.pitch += (state.dPitch - state.pitch) * k;
+    state.dist += (state.dDist - state.dist) * k;
+    for (let i = 0; i < 3; i++) state.target[i] += (state.dTarget[i] - state.target[i]) * k;
+    const delta = Math.abs(state.dYaw - state.yaw) + Math.abs(state.dPitch - state.pitch) + Math.abs(state.dDist - state.dist) +
+                  Math.abs(state.dTarget[0] - state.target[0]) + Math.abs(state.dTarget[1] - state.target[1]) + Math.abs(state.dTarget[2] - state.target[2]);
+    if (delta < 1e-4) {
+      state.yaw = state.dYaw; state.pitch = state.dPitch; state.dist = state.dDist;
+      state.target[0] = state.dTarget[0]; state.target[1] = state.dTarget[1]; state.target[2] = state.dTarget[2];
+    }
+
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch), sy = Math.sin(state.yaw), cy = Math.cos(state.yaw);
+    const camPos = [state.target[0] + state.dist*cp*sy, state.target[1] + state.dist*sp, state.target[2] + state.dist*cp*cy];
+    const batches = state.fullWalls ? MESH_FULL : MESH_CUT;
+    const lm = LIGHT_MODES[state.lightIdx];
+
+    const shadowKey = `${state.fullWalls}|${state.lightIdx}`;
+    if (shadowKey !== lastShadowKey) { renderShadowMap(batches, lm.sunDir); lastShadowKey = shadowKey; }
+
+    const hideWall = { wall_top: false, wall_bot: false, wall_left: false, wall_right: false };
+    if (state.fullWalls && state.pitch < 1.28) {
+      if (camPos[2] > D_TOTAL + 1.1) hideWall.wall_bot = true;
+      if (camPos[2] < -1.2)          hideWall.wall_top = true;
+      if (camPos[0] < -1.1)          hideWall.wall_left = true;
+      if (camPos[0] > X_MAX + 1.1)   hideWall.wall_right = true;
+    }
+
+    gl.viewport(0, 0, pw, ph);
+    gl.clearColor(lm.bg[0], lm.bg[1], lm.bg[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+
+    const fov = (window.innerHeight > window.innerWidth) ? 0.92 : 0.66;
+    M4.perspective(projMat, fov, pw / ph, 0.12, 95.0);
+    M4.lookAt(viewMat, camPos, state.target, [0, 1, 0]);
+    M4.multiply(vpMat, projMat, viewMat);
+
+    gl.useProgram(pbrProg);
+    gl.uniformMatrix4fv(U.uVP, false, vpMat);
+    gl.uniformMatrix4fv(U.uLightVP, false, lightVP);
+    gl.uniform3fv(U.uCamPos, camPos);
+    gl.uniform3fv(U.uSunDir, lm.sunDir);
+    gl.uniform3fv(U.uSunColor, lm.sunColor);
+    gl.uniform3fv(U.uSkyColor, lm.skyColor);
+    gl.uniform3fv(U.uGroundColor, lm.groundColor);
+    gl.uniform1f(U.uExposure, lm.exposure);
+
+    for (let i = 0; i < 8; i++) {
+      ptColBuf[i*3] = PT_LIGHTS_BASE[i][0] * lm.ptScale;
+      ptColBuf[i*3+1] = PT_LIGHTS_BASE[i][1] * lm.ptScale;
+      ptColBuf[i*3+2] = PT_LIGHTS_BASE[i][2] * lm.ptScale;
+    }
+    gl.uniform3fv(U.uPtPos, PT_LIGHTS_POS);
+    gl.uniform3fv(U.uPtCol, ptColBuf);
+    gl.uniform1fv(U.uPtRadius, PT_LIGHTS_RAD);
+
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadowMap, 1);
+    gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.uTex, 0);
+
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    for (const b of batches) {
+      if (b.mat.alpha < 0.98 || hideWall[b.group]) continue;
+      const m = b.mat;
+      gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.uniform3fv(U.uTint, m.tint); gl.uniform1f(U.uRoughness, m.rough); gl.uniform1f(U.uMetallic, m.metal); gl.uniform1f(U.uAlpha, m.alpha);
+      const eBoost = (b.matName === 'warmGlow' || b.matName === 'lampShade') ? (0.45 + lm.ptScale * 0.55) : 1.0;
+      gl.uniform3f(U.uEmissive, m.emissive[0]*eBoost, m.emissive[1]*eBoost, m.emissive[2]*eBoost);
+      gl.uniform1f(U.uIsFloor, m.isFloor); gl.uniform1f(U.uIsWall, m.isWall);
+      gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.count);
+    }
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    for (const b of batches) {
+      if (b.mat.alpha >= 0.98 || (b.group === 'glass_top' && hideWall.wall_top)) continue;
+      const m = b.mat;
+      gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.uniform3fv(U.uTint, m.tint); gl.uniform1f(U.uRoughness, m.rough); gl.uniform1f(U.uMetallic, m.metal); gl.uniform1f(U.uAlpha, m.alpha);
+      gl.uniform3fv(U.uEmissive, m.emissive); gl.uniform1f(U.uIsFloor, 0); gl.uniform1f(U.uIsWall, 0);
+      gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.count);
+    }
+    gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND);
+
+    drawHUD(vpMat, w, h, dpr);
+    if (delta >= 1e-4) scheduleRender();
+  }
+
+  scheduleRender();
+
+  window.__tamgaly = {
+    selectCamera: (n) => { selectCamera(n); state.yaw=state.dYaw; state.pitch=state.dPitch; state.dist=state.dDist; state.target=[...state.dTarget]; frame(); },
+    state,
+    setLight: (i) => { state.lightIdx = i; document.getElementById('lightLabel').textContent = LIGHT_MODES[i].label; frame(); },
+    setFullWalls: (v) => { state.fullWalls = v; document.getElementById('wallsLabel').textContent = v ? 'Стены 3.0м' : 'Срез 2.4м'; frame(); },
+    setDims: (v) => { state.showDims = v; frame(); },
+    renderNow: () => frame()
+  };
+})();
+</script>
+</body>
+</html>
